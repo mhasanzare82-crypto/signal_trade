@@ -22,7 +22,7 @@ class XausPriceService {
         final price = MarketPrice.fromJson(json);
         final age = DateTime.now().difference(price.time);
         if (!price.isFresh || age.isNegative || age > const Duration(seconds: 90)) {
-          yield const PriceStreamEvent.status('قیمت دریافتی قدیمی است؛ تا دریافت داده تازه هشدار صادر نمی‌شود.');
+          yield const PriceStreamEvent.status('قیمت دریافتی قدیمی است؛ منتظر داده تازه هستیم.');
         } else {
           yield PriceStreamEvent.price(price);
         }
