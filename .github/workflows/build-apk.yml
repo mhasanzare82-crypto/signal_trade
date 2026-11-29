@@ -1,5 +1,6 @@
 name: Build Android APK
 
+# Builds the debug APK for pushes, pull requests, and manual runs.
 on:
   push:
     branches:
