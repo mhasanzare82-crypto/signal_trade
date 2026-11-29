@@ -1,24 +1,18 @@
 name: signal_trade
-description: OANDA market monitor for XAU_USD and future instruments.
+description: Public XAU/USD market monitor powered by XAUS.
 publish_to: 'none'
-
-version: 1.0.0+2
-
+version: 1.0.0+3
 environment:
   sdk: ^3.11.0
   flutter: ">=3.41.0"
-
 dependencies:
   flutter:
     sdk: flutter
   http: ^1.3.0
-  flutter_secure_storage: ^9.2.4
-
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-
 flutter:
   config:
     enable-swift-package-manager: false
