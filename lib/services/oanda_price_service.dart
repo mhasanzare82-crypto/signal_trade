@@ -6,7 +6,7 @@ import '../models/market_price.dart';
 class XausPriceService {
   XausPriceService({http.Client? client}) : _client = client ?? http.Client();
   static const _endpoint = 'https://xaus.com/api/v1/spot?compact=1';
-  static const _pollInterval = Duration(seconds: 30);
+  static const _pollInterval = Duration(seconds: 60);
   final http.Client _client;
   bool _disposed = false;
 
