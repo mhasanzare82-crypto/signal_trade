@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'models/market_price.dart';
-import 'services/xaus_price_service.dart';
+import 'services/oanda_price_service.dart';
 
 void main() { WidgetsFlutterBinding.ensureInitialized(); runApp(const SignalTradeApp()); }
 
