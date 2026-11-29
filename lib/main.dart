@@ -83,7 +83,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
                 style: TextStyle(color:Colors.white.withValues(alpha:.55),fontSize:11)),
             ])),
           const SizedBox(height:18),
-          const Text('قیمت از API عمومی XAUS دریافت می‌شود؛ بدون حساب کاربری و API Key. دریافت مطابق کش ۳۰ ثانیه‌ای منبع انجام می‌شود.',
+          const Text('قیمت از API عمومی XAUS دریافت می‌شود؛ بدون حساب کاربری و API Key. قیمت منبع تقریباً هر ۶۰ ثانیه تازه می‌شود؛ برنامه نیز هر ۶۰ ثانیه بررسی می‌کند.',
             textAlign:TextAlign.center,style:TextStyle(color:Colors.white54,fontSize:12,height:1.7)),
         ])),
     );
