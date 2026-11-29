@@ -66,7 +66,7 @@ class OandaPriceService {
       }
       if (!_disposed) {
         await Future<void>.delayed(retryDelay);
-        final nextSeconds = (retryDelay.inSeconds * 2).clamp(2, 30);
+        final nextSeconds = (retryDelay.inSeconds * 2).clamp(2, 30).toInt();
         retryDelay = Duration(seconds: nextSeconds);
       }
     }
