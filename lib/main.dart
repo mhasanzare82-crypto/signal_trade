@@ -117,6 +117,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
       _cache.loadBinanceQuotes(),
       _cache.loadLbankQuotes(),
       _cache.loadSelectedSymbol(),
+      _cache.loadSelectedSource(),
+      _cache.loadLbankSymbols(),
       _cache.loadDerivSymbols(),
       _cache.loadBiquoteSymbols(),
       _cache.loadDerivQuotes(),
@@ -129,15 +131,19 @@ class _MarketHomePageState extends State<MarketHomePage> {
     final binanceQuotes = results[1] as List<CryptoQuote>;
     final lbankQuotes = results[2] as List<CryptoQuote>;
     final savedSymbol = results[3] as String?;
-    final derivSymbols = results[4] as List<String>;
-    final biquoteSymbols = results[5] as List<String>;
-    final derivQuotes = results[6] as List<CryptoQuote>;
-    final biquoteQuotes = results[7] as List<CryptoQuote>;
+    final savedSource = results[4] as String?;
+    final lbankSymbols = results[5] as List<String>;
+    final derivSymbols = results[6] as List<String>;
+    final biquoteSymbols = results[7] as List<String>;
+    final derivQuotes = results[8] as List<CryptoQuote>;
+    final biquoteQuotes = results[9] as List<CryptoQuote>;
 
     setState(() {
       _refreshSeconds = seconds;
       _binanceQuotes = binanceQuotes;
       _lbankQuotes = lbankQuotes;
+      _lbankSymbols = lbankSymbols;
+      _selectedSource = savedSource;
       _derivSymbols = derivSymbols;
       _biquoteSymbols = biquoteSymbols;
       _derivQuote = _quoteFor(derivQuotes, savedSymbol);
@@ -148,7 +154,9 @@ class _MarketHomePageState extends State<MarketHomePage> {
       if (binanceQuotes.isNotEmpty) {
         _binanceStatus = 'اطلاعات ذخیره‌شده · ${binanceQuotes.length} نماد';
       }
-      if (lbankQuotes.isNotEmpty) {
+      if (lbankSymbols.isNotEmpty) {
+        _lbankStatus = 'اطلاعات ذخیره‌شده · ${lbankSymbols.length} نماد';
+      } else if (lbankQuotes.isNotEmpty) {
         _lbankStatus = 'اطلاعات ذخیره‌شده · ${lbankQuotes.length} نماد';
       }
       if (derivSymbols.isNotEmpty) {
@@ -241,7 +249,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
         );
       }
       await _cache.saveDerivSymbols(symbols);
-      await _cache.saveDerivQuotes(quote == null ? [] : [quote]);
+      if (quote != null) await _cache.saveDerivQuotes([quote]);
       if (!mounted) return;
       setState(() {
         _derivSymbols = symbols;
@@ -265,7 +273,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
         quote = await _biquote.fetchQuote(selected);
       }
       await _cache.saveBiquoteSymbols(symbols);
-      await _cache.saveBiquoteQuotes(quote == null ? [] : [quote]);
+      if (quote != null) await _cache.saveBiquoteQuotes([quote]);
       if (!mounted) return;
       setState(() {
         _biquoteSymbols = symbols;
@@ -337,29 +345,43 @@ class _MarketHomePageState extends State<MarketHomePage> {
 
   Future<void> _refreshLbank() async {
     try {
+      final symbols = await _lbank.fetchSymbols();
+      await _cache.saveLbankSymbols(symbols);
+      if (mounted) {
+        setState(() {
+          _lbankSymbols = symbols;
+          _lbankStatus = 'فهرست به‌روز · ${symbols.length} نماد';
+        });
+      }
+    } catch (_) {
+      // Keep the last successful catalog after a temporary outage.
+    }
+    try {
       final quotes = await _lbank.fetchAll();
       await _cache.saveLbankQuotes(quotes);
       if (!mounted) return;
       setState(() {
         _lbankQuotes = quotes;
-        _lbankStatus = 'متصل · ${quotes.length} نماد';
+        _lbankStatus = 'متصل · ${_lbankSymbols.isNotEmpty ? _lbankSymbols.length : quotes.length} نماد';
       });
     } catch (error) {
-      if (mounted) setState(() => _lbankStatus = 'خطا در دریافت LBank');
+      if (mounted) setState(() => _lbankStatus = 'خطا در دریافت LBank · فهرست ذخیره‌شده حفظ شد');
     } finally {
       if (mounted) setState(() => _loadingLbank = false);
     }
   }
 
-  Future<void> _selectSymbol(String value) async {
-    final symbol = value.trim().toUpperCase();
-    if (symbol.isEmpty || !_symbols.contains(symbol)) return;
+  Future<void> _selectSymbol(AssetSearchEntry entry) async {
+    final symbol = entry.symbol.trim().toUpperCase();
+    if (symbol.isEmpty) return;
     setState(() {
       _selectedSymbol = symbol;
+      _selectedSource = entry.source;
       _derivQuote = null;
       _biquoteQuote = null;
     });
     await _cache.saveSelectedSymbol(symbol);
+    await _cache.saveSelectedSource(entry.source);
     await _refreshExternalQuotes();
   }
 
