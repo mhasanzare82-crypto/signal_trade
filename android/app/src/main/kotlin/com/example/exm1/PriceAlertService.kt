@@ -5,6 +5,12 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.media.AudioAttributes
+import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
@@ -33,6 +39,8 @@ class PriceAlertService : Service() {
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     @Volatile private var pollingStarted = false
     private var cpuWakeLock: PowerManager.WakeLock? = null
+    private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile private var alertPlayer: MediaPlayer? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -90,6 +98,7 @@ class PriceAlertService : Service() {
                 val inside = if (direction == "cross_up") price >= target else price <= target
                 val armed = alert.optBoolean("armed", true)
                 if (inside && armed) {
+                    playAlertFeedback(alert)
                     showAlertNotification(alert, price)
                     alert.put("armed", false)
                     alert.put("lastTriggeredAt", System.currentTimeMillis())
@@ -181,11 +190,69 @@ class PriceAlertService : Service() {
         return result
     }
 
+    private fun playAlertFeedback(alert: JSONObject) {
+        val soundPath = alert.optString("soundPath").takeIf { it.isNotBlank() }
+        val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val repeatCount = alert.optInt("repeatCount", 1).coerceIn(1, 10)
+        val volume = alert.optInt("volumePercent", 100).coerceIn(0, 100) / 100f
+        if (alert.optBoolean("vibrationEnabled", true)) {
+            try {
+                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+                if (vibrator != null && vibrator.hasVibrator()) {
+                    if (Build.VERSION.SDK_INT >= 26) {
+                        vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 350, 180, 350), -1))
+                    } else {
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(700)
+                    }
+                }
+            } catch (_: Exception) { }
+        }
+        if (soundPath == null && defaultSound == null) return
+        mainHandler.post {
+            try {
+                alertPlayer?.release()
+                val player = MediaPlayer()
+                alertPlayer = player
+                var remaining = repeatCount
+                player.setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+                if (soundPath != null) player.setDataSource(soundPath) else player.setDataSource(this, defaultSound!!)
+                player.setOnCompletionListener { completed ->
+                    remaining -= 1
+                    if (remaining > 0) {
+                        try { completed.seekTo(0); completed.start() }
+                        catch (_: Exception) { completed.release(); if (alertPlayer === completed) alertPlayer = null }
+                    } else {
+                        completed.release()
+                        if (alertPlayer === completed) alertPlayer = null
+                    }
+                }
+                player.setOnErrorListener { failed, _, _ ->
+                    failed.release()
+                    if (alertPlayer === failed) alertPlayer = null
+                    true
+                }
+                player.prepare()
+                player.start()
+            } catch (_: Exception) {
+                alertPlayer?.release()
+                alertPlayer = null
+            }
+        }
+    }
+
     private fun showAlertNotification(alert: JSONObject, price: Double) {
         val symbol = alert.optString("symbol")
         val source = alert.optString("source")
         val target = alert.optDouble("target")
         val directionText = if (alert.optString("direction") == "cross_up") "از پایین به بالا" else "از بالا به پایین"
+        val alertTitle = alert.optString("title").takeIf { it.isNotBlank() } ?: "هشدار قیمت $symbol"
+        val description = alert.optString("description").takeIf { it.isNotBlank() }
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -195,9 +262,12 @@ class PriceAlertService : Service() {
         )
         val notification = Notification.Builder(this, ALERT_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("هشدار قیمت $symbol")
-            .setContentText("$source: قیمت ${format(price)} · هدف ${format(target)} ($directionText)")
-            .setStyle(Notification.BigTextStyle().bigText("$source: قیمت ${format(price)} به شرط ${format(target)} رسید. هشدار تا زمان غیرفعال‌کردن شما فعال می‌ماند."))
+            .setContentTitle(alertTitle)
+            .setContentText("$symbol · $source: قیمت ${format(price)} · هدف ${format(target)} ($directionText)")
+            .setStyle(Notification.BigTextStyle().bigText(buildString {
+                append("$symbol · $source: قیمت ${format(price)} به شرط ${format(target)} رسید ($directionText).")
+                if (description != null) append("\\n$description")
+            }))
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
@@ -219,13 +289,17 @@ class PriceAlertService : Service() {
         if (Build.VERSION.SDK_INT >= 26) {
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(SERVICE_CHANNEL, "پایش قیمت", NotificationManager.IMPORTANCE_LOW))
-            manager.createNotificationChannel(NotificationChannel(ALERT_CHANNEL, "هشدارهای قیمت", NotificationManager.IMPORTANCE_HIGH))
+            val alertChannel = NotificationChannel(ALERT_CHANNEL, "هشدارهای قیمت", NotificationManager.IMPORTANCE_HIGH)
+            alertChannel.setSound(null, null)
+            alertChannel.enableVibration(false)
+            manager.createNotificationChannel(alertChannel)
         }
     }
 
     override fun onDestroy() {
         if (!executor.isShutdown) executor.shutdownNow()
         if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release()
+        mainHandler.post { alertPlayer?.release(); alertPlayer = null }
         cpuWakeLock = null
         http.dispatcher.executorService.shutdown()
         super.onDestroy()
@@ -237,7 +311,7 @@ class PriceAlertService : Service() {
         const val PREFS = "signal_trade_price_alerts"
         const val ALERTS_KEY = "alerts_json_v1"
         private const val SERVICE_CHANNEL = "price_monitor_service"
-        private const val ALERT_CHANNEL = "price_alert_events"
+        private const val ALERT_CHANNEL = "price_alert_events_v2"
         private const val SERVICE_NOTIFICATION_ID = 8701
 
         fun start(context: Context) {

@@ -10,9 +10,11 @@ on:
       - feature/add-deriv-biquote-feeds
       - feature/persist-source-tagged-symbol-catalog
       - feature/native-price-alert-monitor
+      - feature/rich-price-alerts
   pull_request:
     branches:
       - main
+      - feature/native-price-alert-monitor
   workflow_dispatch:
 
 permissions:
