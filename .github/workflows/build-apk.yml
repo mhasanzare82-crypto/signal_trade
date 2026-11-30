@@ -11,10 +11,12 @@ on:
       - feature/persist-source-tagged-symbol-catalog
       - feature/native-price-alert-monitor
       - feature/rich-price-alerts
+      - feature/home-alert-symbol-cards
   pull_request:
     branches:
       - main
       - feature/native-price-alert-monitor
+      - feature/rich-price-alerts
   workflow_dispatch:
 
 permissions:

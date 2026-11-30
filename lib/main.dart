@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'models/crypto_quote.dart';
 import 'models/market_price.dart';
@@ -58,6 +60,10 @@ class _MarketHomePageState extends State<MarketHomePage> {
   final _cache = CryptoMarketCache();
   final _deriv = DerivMarketService();
   final _biquote = BiquoteMarketService();
+  static const _alertsChannel = MethodChannel('signal_trade/price_alerts');
+
+  List<Map<String, dynamic>> _alertCards = [];
+  bool _loadingAlertCards = true;
 
   StreamSubscription<PriceStreamEvent>? _goldSubscription;
   Timer? _refreshTimer;
@@ -109,7 +115,111 @@ class _MarketHomePageState extends State<MarketHomePage> {
   void initState() {
     super.initState();
     _restoreCacheAndStart();
+    _loadAlertSymbols();
     _connectGold();
+  }
+
+  Future<void> _loadAlertSymbols() async {
+    try {
+      final raw = await _alertsChannel.invokeMethod<String>('getAllAlerts');
+      final decoded = jsonDecode(raw ?? '[]');
+      final alerts = decoded is List
+          ? decoded
+              .whereType<Map>()
+              .map((item) => Map<String, dynamic>.from(item))
+              .toList()
+          : <Map<String, dynamic>>[];
+
+      final grouped = <String, List<Map<String, dynamic>>>{};
+      for (final alert in alerts) {
+        final symbol = (alert['symbol'] as String? ?? '').trim().toUpperCase();
+        final source = (alert['source'] as String? ?? '').trim();
+        if (symbol.isEmpty || source.isEmpty) continue;
+        grouped.putIfAbsent('$source|$symbol', () => []).add(alert);
+      }
+
+      final cards = grouped.entries.map((entry) {
+        final separator = entry.key.indexOf('|');
+        final items = entry.value;
+        return <String, dynamic>{
+          'source': entry.key.substring(0, separator),
+          'symbol': entry.key.substring(separator + 1),
+          'totalCount': items.length,
+          'enabledCount': items.where((item) => item['enabled'] == true).length,
+        };
+      }).toList()
+        ..sort((left, right) {
+          final bySymbol = (left['symbol'] as String).compareTo(right['symbol'] as String);
+          return bySymbol != 0
+              ? bySymbol
+              : (left['source'] as String).compareTo(right['source'] as String);
+        });
+
+      if (!mounted) return;
+      setState(() {
+        _alertCards = cards;
+        _loadingAlertCards = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingAlertCards = false);
+    }
+  }
+
+  Future<void> _openPriceAlerts(
+    String symbol,
+    String source, {
+    double? currentPrice,
+  }) async {
+    final sourceSymbol = source == 'Deriv'
+        ? (_derivSourceSymbolFor(symbol) ?? symbol)
+        : symbol;
+    final resolvedPrice = currentPrice ??
+        switch (source) {
+          'Binance' => _quoteFor(_binanceQuotes, symbol)?.price,
+          'LBank' => _quoteFor(_lbankQuotes, symbol)?.price,
+          'Deriv' => _selectedSymbol == symbol ? _derivQuote?.price : null,
+          'biquote' => _selectedSymbol == symbol ? _biquoteQuote?.price : null,
+          _ => null,
+        };
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => PriceAlertPage(
+          symbol: symbol,
+          source: source,
+          sourceSymbol: sourceSymbol,
+          currentPrice: resolvedPrice,
+        ),
+      ),
+    );
+    await _loadAlertSymbols();
+  }
+
+  Widget _alertSymbolCard(Map<String, dynamic> item) {
+    final symbol = item['symbol'] as String;
+    final source = item['source'] as String;
+    final totalCount = item['totalCount'] as int;
+    final enabledCount = item['enabledCount'] as int;
+    final status = enabledCount == 0
+        ? 'همه هشدارها غیرفعال'
+        : '$enabledCount از $totalCount هشدار فعال';
+    return Card(
+      color: const Color(0xFF1A222E),
+      margin: const EdgeInsets.only(bottom: 8),
+      child: ListTile(
+        onTap: () => _openPriceAlerts(symbol, source),
+        leading: const CircleAvatar(
+          backgroundColor: Color(0x2639C6A5),
+          child: Icon(Icons.notifications_active_outlined, color: Color(0xFF39C6A5)),
+        ),
+        title: Text(symbol, style: const TextStyle(fontWeight: FontWeight.w700)),
+        subtitle: Text(
+          '$source · $totalCount هشدار ثبت‌شده · $status',
+          style: const TextStyle(color: Colors.white60, fontSize: 11),
+        ),
+        trailing: const Icon(Icons.chevron_right_rounded, color: Colors.white54),
+      ),
+    );
   }
 
   Future<void> _restoreCacheAndStart() async {
@@ -455,7 +565,24 @@ class _MarketHomePageState extends State<MarketHomePage> {
           children: [
             _sectionTitle('اونس جهانی طلا', _goldStatus),
             _goldCard(),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            _sectionTitle('دارایی‌های دارای هشدار', '${_alertCards.length} نماد'),
+            if (_loadingAlertCards)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 14),
+                child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (_alertCards.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'هنوز برای هیچ نمادی هشداری ثبت نشده است.',
+                  style: TextStyle(color: Colors.white54, fontSize: 12),
+                ),
+              )
+            else
+              ..._alertCards.map(_alertSymbolCard),
+            const SizedBox(height: 14),
             _sectionTitle(
               'USDT Futures',
               'به‌روزرسانی هر $_refreshSeconds ثانیه',
@@ -508,23 +635,11 @@ class _MarketHomePageState extends State<MarketHomePage> {
             else
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  final symbol = _selectedSymbol!;
-                  final source = _selectedSource ?? 'Binance';
-                  final sourceSymbol = source == 'Deriv'
-                      ? (_derivSourceSymbolFor(symbol) ?? symbol)
-                      : symbol;
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => PriceAlertPage(
-                        symbol: symbol,
-                        source: source,
-                        sourceSymbol: sourceSymbol,
-                        currentPrice: selectedQuote?.price,
-                      ),
-                    ),
-                  );
-                },
+                onTap: () => _openPriceAlerts(
+                  _selectedSymbol!,
+                  _selectedSource ?? 'Binance',
+                  currentPrice: selectedQuote?.price,
+                ),
                 child: _selectedAssetCard(
                   _selectedSymbol!,
                   _selectedSource,
