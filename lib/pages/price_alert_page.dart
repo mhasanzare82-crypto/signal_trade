@@ -73,9 +73,15 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
     setState(() => _saving = true);
     try {
       final permission = await _channel.invokeMethod<bool>('requestNotificationPermission') ?? false;
-      final existing = _editingId == null
-          ? null
-          : _alerts.where((item) => item['id'] == _editingId).firstOrNull;
+      Map<String, dynamic>? existing;
+      if (_editingId != null) {
+        for (final item in _alerts) {
+          if (item['id'] == _editingId) {
+            existing = item;
+            break;
+          }
+        }
+      }
       final alert = <String, dynamic>{
         'id': _editingId ?? DateTime.now().microsecondsSinceEpoch.toString(),
         'symbol': widget.symbol,
