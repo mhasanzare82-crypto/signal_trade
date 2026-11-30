@@ -6,6 +6,7 @@ import 'models/crypto_quote.dart';
 import 'models/market_price.dart';
 import 'services/binance_futures_service.dart';
 import 'services/crypto_market_cache.dart';
+import 'services/external_market_services.dart';
 import 'services/lbank_futures_service.dart';
 import 'services/xaus_price_service.dart';
 import 'settings/market_settings.dart';
@@ -48,6 +49,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
   final _binance = BinanceFuturesService();
   final _lbank = LbankFuturesService();
   final _cache = CryptoMarketCache();
+  final _deriv = DerivMarketService();
+  final _biquote = BiquoteMarketService();
 
   StreamSubscription<PriceStreamEvent>? _goldSubscription;
   Timer? _refreshTimer;
@@ -55,19 +58,29 @@ class _MarketHomePageState extends State<MarketHomePage> {
   MarketPrice? _gold;
   List<CryptoQuote> _binanceQuotes = [];
   List<CryptoQuote> _lbankQuotes = [];
+  List<String> _derivSymbols = [];
+  List<String> _biquoteSymbols = [];
+  CryptoQuote? _derivQuote;
+  CryptoQuote? _biquoteQuote;
   String? _selectedSymbol;
 
   String _goldStatus = 'در حال اتصال به XAUS…';
   String _binanceStatus = 'در انتظار دریافت';
   String _lbankStatus = 'در انتظار دریافت';
+  String _derivStatus = 'در انتظار دریافت';
+  String _biquoteStatus = 'در انتظار دریافت';
   int _refreshSeconds = MarketSettings.defaultRefreshSeconds;
   bool _loadingBinance = false;
   bool _loadingLbank = false;
+  bool _loadingDeriv = false;
+  bool _loadingBiquote = false;
 
   List<String> get _symbols {
     final symbols = <String>{
       ..._binanceQuotes.map((quote) => quote.symbol.toUpperCase()),
       ..._lbankQuotes.map((quote) => quote.symbol.toUpperCase()),
+      ..._derivSymbols.map((symbol) => symbol.toUpperCase()),
+      ..._biquoteSymbols.map((symbol) => symbol.toUpperCase()),
     }.toList()
       ..sort();
     return symbols;
@@ -86,6 +99,10 @@ class _MarketHomePageState extends State<MarketHomePage> {
       _cache.loadBinanceQuotes(),
       _cache.loadLbankQuotes(),
       _cache.loadSelectedSymbol(),
+      _cache.loadDerivSymbols(),
+      _cache.loadBiquoteSymbols(),
+      _cache.loadDerivQuotes(),
+      _cache.loadBiquoteQuotes(),
     ]);
 
     if (!mounted) return;
@@ -94,11 +111,19 @@ class _MarketHomePageState extends State<MarketHomePage> {
     final binanceQuotes = results[1] as List<CryptoQuote>;
     final lbankQuotes = results[2] as List<CryptoQuote>;
     final savedSymbol = results[3] as String?;
+    final derivSymbols = results[4] as List<String>;
+    final biquoteSymbols = results[5] as List<String>;
+    final derivQuotes = results[6] as List<CryptoQuote>;
+    final biquoteQuotes = results[7] as List<CryptoQuote>;
 
     setState(() {
       _refreshSeconds = seconds;
       _binanceQuotes = binanceQuotes;
       _lbankQuotes = lbankQuotes;
+      _derivSymbols = derivSymbols;
+      _biquoteSymbols = biquoteSymbols;
+      _derivQuote = _quoteFor(derivQuotes, savedSymbol);
+      _biquoteQuote = _quoteFor(biquoteQuotes, savedSymbol);
       if (savedSymbol != null && savedSymbol.isNotEmpty) {
         _selectedSymbol = savedSymbol.toUpperCase();
       }
@@ -107,6 +132,12 @@ class _MarketHomePageState extends State<MarketHomePage> {
       }
       if (lbankQuotes.isNotEmpty) {
         _lbankStatus = 'اطلاعات ذخیره‌شده · ${lbankQuotes.length} نماد';
+      }
+      if (derivSymbols.isNotEmpty) {
+        _derivStatus = 'اطلاعات ذخیره‌شده · ${derivSymbols.length} نماد';
+      }
+      if (biquoteSymbols.isNotEmpty) {
+        _biquoteStatus = 'اطلاعات ذخیره‌شده · ${biquoteSymbols.length} نماد';
       }
     });
 
@@ -145,7 +176,93 @@ class _MarketHomePageState extends State<MarketHomePage> {
         _loadingLbank = true;
       });
     }
-    await Future.wait([_refreshBinance(), _refreshLbank()]);
+    await Future.wait([
+      _refreshBinance(),
+      _refreshLbank(),
+      _refreshDeriv(),
+      _refreshBiquote(),
+    ]);
+  }
+
+  Future<void> _refreshDeriv() async {
+    if (mounted) setState(() => _loadingDeriv = true);
+    try {
+      final symbols = await _deriv.fetchSymbols();
+      CryptoQuote? quote;
+      final selected = _selectedSymbol;
+      if (selected != null && symbols.contains(selected)) {
+        quote = await _deriv.fetchQuote(selected);
+      }
+      await _cache.saveDerivSymbols(symbols);
+      await _cache.saveDerivQuotes(quote == null ? [] : [quote]);
+      if (!mounted) return;
+      setState(() {
+        _derivSymbols = symbols;
+        _derivQuote = quote;
+        _derivStatus = 'متصل · ${symbols.length} نماد';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _derivStatus = 'خطا در دریافت Deriv');
+    } finally {
+      if (mounted) setState(() => _loadingDeriv = false);
+    }
+  }
+
+  Future<void> _refreshBiquote() async {
+    if (mounted) setState(() => _loadingBiquote = true);
+    try {
+      final symbols = await _biquote.fetchSymbols();
+      CryptoQuote? quote;
+      final selected = _selectedSymbol;
+      if (selected != null && symbols.contains(selected)) {
+        quote = await _biquote.fetchQuote(selected);
+      }
+      await _cache.saveBiquoteSymbols(symbols);
+      await _cache.saveBiquoteQuotes(quote == null ? [] : [quote]);
+      if (!mounted) return;
+      setState(() {
+        _biquoteSymbols = symbols;
+        _biquoteQuote = quote;
+        _biquoteStatus = 'متصل · ${symbols.length} نماد';
+      });
+    } catch (error) {
+      if (mounted) setState(() => _biquoteStatus = 'خطا در دریافت biquote');
+    } finally {
+      if (mounted) setState(() => _loadingBiquote = false);
+    }
+  }
+
+  Future<void> _refreshExternalQuotes() async {
+    final symbol = _selectedSymbol;
+    if (symbol == null) return;
+    final tasks = <Future<void>>[];
+    if (_derivSymbols.contains(symbol)) {
+      tasks.add(() async {
+        try {
+          final quote = await _deriv.fetchQuote(symbol);
+          await _cache.saveDerivQuotes([quote]);
+          if (mounted && _selectedSymbol == symbol) {
+            setState(() => _derivQuote = quote);
+          }
+        } catch (_) {
+          if (mounted) setState(() => _derivQuote = null);
+        }
+      }());
+    }
+    if (_biquoteSymbols.contains(symbol)) {
+      tasks.add(() async {
+        try {
+          final quote = await _biquote.fetchQuote(symbol);
+          await _cache.saveBiquoteQuotes([quote]);
+          if (mounted && _selectedSymbol == symbol) {
+            setState(() => _biquoteQuote = quote);
+          }
+        } catch (_) {
+          if (mounted) setState(() => _biquoteQuote = null);
+        }
+      }());
+    }
+    await Future.wait(tasks);
   }
 
   Future<void> _refreshBinance() async {
@@ -183,12 +300,21 @@ class _MarketHomePageState extends State<MarketHomePage> {
   Future<void> _selectSymbol(String value) async {
     final symbol = value.trim().toUpperCase();
     if (symbol.isEmpty || !_symbols.contains(symbol)) return;
-    setState(() => _selectedSymbol = symbol);
+    setState(() {
+      _selectedSymbol = symbol;
+      _derivQuote = null;
+      _biquoteQuote = null;
+    });
     await _cache.saveSelectedSymbol(symbol);
+    await _refreshExternalQuotes();
   }
 
   Future<void> _clearAssetSelection() async {
-    setState(() => _selectedSymbol = null);
+    setState(() {
+      _selectedSymbol = null;
+      _derivQuote = null;
+      _biquoteQuote = null;
+    });
     await _cache.clearSelectedSymbol();
   }
 
@@ -207,6 +333,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
     _goldService.dispose();
     _binance.dispose();
     _lbank.dispose();
+    _deriv.dispose();
+    _biquote.dispose();
     super.dispose();
   }
 
@@ -265,6 +393,18 @@ class _MarketHomePageState extends State<MarketHomePage> {
                 ),
               ],
             ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: _exchangeStatus('Deriv', _derivStatus, _loadingDeriv),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _exchangeStatus('biquote', _biquoteStatus, _loadingBiquote),
+                ),
+              ],
+            ),
             const SizedBox(height: 16),
             _assetSearch(),
             const SizedBox(height: 16),
@@ -284,6 +424,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
                 _selectedSymbol!,
                 binanceQuote,
                 lbankQuote,
+                _derivQuote,
+                _biquoteQuote,
               ),
             const SizedBox(height: 14),
             const Text(
@@ -355,7 +497,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
             hintText: 'نام دارایی را وارد کنید؛ مثلاً BTC',
             helperText: _symbols.isEmpty
                 ? 'پس از دریافت فهرست صرافی‌ها، جست‌وجو فعال می‌شود.'
-                : '${_symbols.length} نماد از Binance و LBank',
+                : '${_symbols.length} نماد از چهار منبع',
             border: const OutlineInputBorder(),
             suffixIcon: controller.text.isEmpty
                 ? null
@@ -386,6 +528,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
     String symbol,
     CryptoQuote? binance,
     CryptoQuote? lbank,
+    CryptoQuote? deriv,
+    CryptoQuote? biquote,
   ) =>
       Container(
         padding: const EdgeInsets.all(18),
@@ -424,6 +568,19 @@ class _MarketHomePageState extends State<MarketHomePage> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _exchangePrice('LBank', lbank, _loadingLbank),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: _exchangePrice('Deriv', deriv, _loadingDeriv),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _exchangePrice('biquote', biquote, _loadingBiquote),
                 ),
               ],
             ),
