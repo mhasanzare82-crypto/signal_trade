@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/oanda-market-data-foundation
+      - feature/asset-search-selection-cache
   pull_request:
     branches:
       - main
