@@ -251,6 +251,8 @@ class PriceAlertService : Service() {
         val source = alert.optString("source")
         val target = alert.optDouble("target")
         val directionText = if (alert.optString("direction") == "cross_up") "از پایین به بالا" else "از بالا به پایین"
+        val alertTitle = alert.optString("title").takeIf { it.isNotBlank() } ?: "هشدار قیمت $symbol"
+        val description = alert.optString("description").takeIf { it.isNotBlank() }
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -260,9 +262,12 @@ class PriceAlertService : Service() {
         )
         val notification = Notification.Builder(this, ALERT_CHANNEL)
             .setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("هشدار قیمت $symbol")
-            .setContentText("$source: قیمت ${format(price)} · هدف ${format(target)} ($directionText)")
-            .setStyle(Notification.BigTextStyle().bigText("$source: قیمت ${format(price)} به شرط ${format(target)} رسید. هشدار تا زمان غیرفعال‌کردن شما فعال می‌ماند."))
+            .setContentTitle(alertTitle)
+            .setContentText("$symbol · $source: قیمت ${format(price)} · هدف ${format(target)} ($directionText)")
+            .setStyle(Notification.BigTextStyle().bigText(buildString {
+                append("$symbol · $source: قیمت ${format(price)} به شرط ${format(target)} رسید ($directionText).")
+                if (description != null) append("\\n$description")
+            }))
             .setAutoCancel(true)
             .setContentIntent(pending)
             .build()
