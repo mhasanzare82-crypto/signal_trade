@@ -30,6 +30,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
   String? _imagePath;
   String? _soundPath;
   int _repeatCount = 3;
+  double _volumePercent = 100;
   bool _vibrationEnabled = true;
   List<Map<String, dynamic>> _alerts = [];
   String _direction = 'cross_up';
@@ -93,6 +94,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
     _imagePath = null;
     _soundPath = null;
     _repeatCount = 3;
+    _volumePercent = 100;
     _vibrationEnabled = true;
     _editingId = null;
     _direction = 'cross_up';
@@ -133,6 +135,8 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
               Text('جهت: ${alert['direction'] == 'cross_up' ? 'عبور از پایین به بالا' : 'عبور از بالا به پایین'}'),
               const SizedBox(height: 6),
               Text('تکرار زنگ: ${(alert['repeatCount'] as num?)?.toInt() ?? 1} بار'),
+              const SizedBox(height: 6),
+              Text('شدت صدا: ${(alert['volumePercent'] as num?)?.toInt() ?? 100}٪'),
               const SizedBox(height: 6),
               Text('لرزش: ${(alert['vibrationEnabled'] as bool? ?? true) ? 'روشن' : 'خاموش'}'),
               const SizedBox(height: 6),
@@ -175,6 +179,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
         'imagePath': _imagePath ?? '',
         'soundPath': _soundPath ?? '',
         'repeatCount': _repeatCount,
+        'volumePercent': _volumePercent.round(),
         'vibrationEnabled': _vibrationEnabled,
         'direction': _direction,
         'enabled': existing?['enabled'] as bool? ?? true,
@@ -212,6 +217,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
       _imagePath = (alert['imagePath'] as String?)?.isNotEmpty == true ? alert['imagePath'] as String : null;
       _soundPath = (alert['soundPath'] as String?)?.isNotEmpty == true ? alert['soundPath'] as String : null;
       _repeatCount = (alert['repeatCount'] as num?)?.toInt() ?? 1;
+      _volumePercent = ((alert['volumePercent'] as num?)?.toDouble() ?? 100).clamp(0, 100);
       _vibrationEnabled = alert['vibrationEnabled'] as bool? ?? true;
     });
   }
@@ -319,6 +325,8 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
             const Expanded(child: Text('تعداد تکرار زنگ')),
             DropdownButton<int>(value: _repeatCount, items: List.generate(10, (index) => DropdownMenuItem(value: index + 1, child: Text('${index + 1} بار'))), onChanged: (value) { if (value != null) setState(() => _repeatCount = value); }),
           ]),
+          Row(children: [const Expanded(child: Text('شدت صدای هشدار')), Text('${_volumePercent.round()}٪')]),
+          Slider(value: _volumePercent, min: 0, max: 100, divisions: 20, label: '${_volumePercent.round()}٪', onChanged: (value) => setState(() => _volumePercent = value)),
           SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('لرزش هنگام هشدار'), value: _vibrationEnabled, onChanged: (value) => setState(() => _vibrationEnabled = value)),
           const SizedBox(height: 12),
           TextField(
