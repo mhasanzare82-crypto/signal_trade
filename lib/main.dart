@@ -388,10 +388,12 @@ class _MarketHomePageState extends State<MarketHomePage> {
   Future<void> _clearAssetSelection() async {
     setState(() {
       _selectedSymbol = null;
+      _selectedSource = null;
       _derivQuote = null;
       _biquoteQuote = null;
     });
     await _cache.clearSelectedSymbol();
+    await _cache.clearSelectedSource();
   }
 
   Future<void> _changeRefresh(int seconds) async {
@@ -498,6 +500,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
             else
               _selectedAssetCard(
                 _selectedSymbol!,
+                _selectedSource,
                 binanceQuote,
                 lbankQuote,
                 _derivQuote,
@@ -519,18 +522,14 @@ class _MarketHomePageState extends State<MarketHomePage> {
     );
   }
 
-  Widget _assetSearch() => Autocomplete<String>(
+  Widget _assetSearch() => Autocomplete<AssetSearchEntry>(
         key: ValueKey(_selectedSymbol ?? 'no-selected-symbol'),
-        initialValue: TextEditingValue(
-          text: _selectedSymbol ?? '',
-        ),
-        displayStringForOption: (symbol) => symbol,
+        initialValue: TextEditingValue(text: _selectedSymbol ?? ''),
+        displayStringForOption: (entry) => entry.symbol,
         optionsBuilder: (textEditingValue) {
           final query = textEditingValue.text.trim().toUpperCase();
-          if (query.isEmpty) return const Iterable<String>.empty();
-          return _symbols.where(
-            (symbol) => symbol.toUpperCase().contains(query),
-          );
+          if (query.isEmpty) return const Iterable<AssetSearchEntry>.empty();
+          return _assetEntries.where((entry) => entry.symbol.contains(query));
         },
         onSelected: _selectSymbol,
         optionsViewBuilder: (context, onSelected, options) => Align(
@@ -540,29 +539,26 @@ class _MarketHomePageState extends State<MarketHomePage> {
             color: const Color(0xFF202B39),
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 260),
+              constraints: const BoxConstraints(maxHeight: 280),
               child: ListView.builder(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: options.length,
                 itemBuilder: (context, index) {
-                  final symbol = options.elementAt(index);
+                  final entry = options.elementAt(index);
                   return ListTile(
                     dense: true,
-                    title: Text(
-                      symbol,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    title: Text(entry.symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('منبع: ${entry.source}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     trailing: const Icon(Icons.north_west, size: 16),
-                    onTap: () => onSelected(symbol),
+                    onTap: () => onSelected(entry),
                   );
                 },
               ),
             ),
           ),
         ),
-        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
-            TextField(
+        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextField(
           controller: controller,
           focusNode: focusNode,
           textCapitalization: TextCapitalization.characters,
@@ -571,9 +567,9 @@ class _MarketHomePageState extends State<MarketHomePage> {
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
             hintText: 'نام دارایی را وارد کنید؛ مثلاً BTC',
-            helperText: _symbols.isEmpty
-                ? 'پس از دریافت فهرست صرافی‌ها، جست‌وجو فعال می‌شود.'
-                : '${_symbols.length} نماد از چهار منبع',
+            helperText: _assetEntries.isEmpty
+                ? 'پس از دریافت فهرست منابع، جست‌وجو فعال می‌شود.'
+                : '${_assetEntries.length} نماد/منبع ذخیره‌شده',
             border: const OutlineInputBorder(),
             suffixIcon: controller.text.isEmpty
                 ? null
@@ -602,6 +598,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
 
   Widget _selectedAssetCard(
     String symbol,
+    String? selectedSource,
     CryptoQuote? binance,
     CryptoQuote? lbank,
     CryptoQuote? deriv,
@@ -626,7 +623,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
                   ),
                 ),
                 Text(
-                  symbol,
+                  '$symbol · ${selectedSource ?? 'منبع نامشخص'}',
                   style: const TextStyle(
                     color: Color(0xFF39C6A5),
                     fontWeight: FontWeight.w700,
