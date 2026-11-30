@@ -1,0 +1,93 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/crypto_quote.dart';
+
+/// Persists exchange symbol catalogs, the last known quotes and the user's
+/// current selection so the search remains useful after an app restart.
+class CryptoMarketCache {
+  static const _binanceKey = 'crypto_cache_binance_quotes_v1';
+  static const _lbankKey = 'crypto_cache_lbank_quotes_v1';
+  static const _selectedSymbolKey = 'crypto_selected_symbol_v1';
+
+  Future<String?> loadSelectedSymbol() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_selectedSymbolKey);
+  }
+
+  Future<void> saveSelectedSymbol(String symbol) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_selectedSymbolKey, symbol);
+  }
+
+  Future<void> clearSelectedSymbol() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_selectedSymbolKey);
+  }
+
+  Future<List<CryptoQuote>> loadBinanceQuotes() => _loadQuotes(_binanceKey);
+  Future<List<CryptoQuote>> loadLbankQuotes() => _loadQuotes(_lbankKey);
+
+  Future<void> saveBinanceQuotes(List<CryptoQuote> quotes) =>
+      _saveQuotes(_binanceKey, quotes);
+
+  Future<void> saveLbankQuotes(List<CryptoQuote> quotes) =>
+      _saveQuotes(_lbankKey, quotes);
+
+  Future<List<CryptoQuote>> _loadQuotes(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return const [];
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(_quoteFromJson)
+          .whereType<CryptoQuote>()
+          .toList(growable: false);
+    } on FormatException {
+      return const [];
+    } on TypeError {
+      return const [];
+    }
+  }
+
+  Future<void> _saveQuotes(String key, List<CryptoQuote> quotes) async {
+    final prefs = await SharedPreferences.getInstance();
+    final encoded = quotes.map(_quoteToJson).toList(growable: false);
+    await prefs.setString(key, jsonEncode(encoded));
+  }
+
+  Map<String, Object?> _quoteToJson(CryptoQuote quote) => {
+        'symbol': quote.symbol,
+        'price': quote.price,
+        'exchange': quote.exchange,
+        'updatedAt': quote.updatedAt.millisecondsSinceEpoch,
+        'markPrice': quote.markPrice,
+      };
+
+  CryptoQuote? _quoteFromJson(Map<String, dynamic> json) {
+    final symbol = json['symbol'];
+    final price = (json['price'] as num?)?.toDouble();
+    final exchange = json['exchange'];
+    final updatedAt = json['updatedAt'];
+    if (symbol is! String ||
+        price == null ||
+        !price.isFinite ||
+        price <= 0 ||
+        exchange is! String ||
+        updatedAt is! num) {
+      return null;
+    }
+    final markPrice = (json['markPrice'] as num?)?.toDouble();
+    return CryptoQuote(
+      symbol: symbol,
+      price: price,
+      exchange: exchange,
+      updatedAt: DateTime.fromMillisecondsSinceEpoch(updatedAt.toInt()),
+      markPrice: markPrice,
+    );
+  }
+}
