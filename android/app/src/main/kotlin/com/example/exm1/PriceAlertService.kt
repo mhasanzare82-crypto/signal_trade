@@ -70,6 +70,7 @@ class PriceAlertService : Service() {
         }
 
         var changed = false
+        val priceCache = mutableMapOf<String, Double?>()
         for (alert in active) {
             try {
                 val symbol = alert.getString("symbol")
@@ -77,7 +78,9 @@ class PriceAlertService : Service() {
                 val target = alert.getDouble("target")
                 val direction = alert.getString("direction")
                 val sourceSymbol = alert.optString("sourceSymbol", symbol)
-                val price = fetchPrice(source, sourceSymbol) ?: continue
+                val cacheKey = "$source|$sourceSymbol"
+                val price = if (priceCache.containsKey(cacheKey)) priceCache[cacheKey] else fetchPrice(source, sourceSymbol).also { priceCache[cacheKey] = it }
+                if (price == null) continue
                 val inside = if (direction == "cross_up") price >= target else price <= target
                 val armed = alert.optBoolean("armed", true)
                 if (inside && armed) {
