@@ -34,6 +34,9 @@ class MainActivity : FlutterActivity() {
                         }
                         startActivityForResult(picker, MEDIA_PICKER_REQUEST)
                     }
+                    "getAllAlerts" -> {
+                        result.success(PriceAlertService.load(this).toString())
+                    }
                     "getAlerts" -> {
                         val symbol = call.argument<String>("symbol") ?: ""
                         val source = call.argument<String>("source") ?: ""
