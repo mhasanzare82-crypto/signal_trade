@@ -217,7 +217,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
       _imagePath = (alert['imagePath'] as String?)?.isNotEmpty == true ? alert['imagePath'] as String : null;
       _soundPath = (alert['soundPath'] as String?)?.isNotEmpty == true ? alert['soundPath'] as String : null;
       _repeatCount = (alert['repeatCount'] as num?)?.toInt() ?? 1;
-      _volumePercent = ((alert['volumePercent'] as num?)?.toDouble() ?? 100).clamp(0, 100);
+      _volumePercent = (((alert['volumePercent'] as num?)?.toDouble() ?? 100).clamp(0, 100)).toDouble();
       _vibrationEnabled = alert['vibrationEnabled'] as bool? ?? true;
     });
   }
