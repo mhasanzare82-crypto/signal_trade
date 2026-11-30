@@ -583,7 +583,6 @@ class _MarketHomePageState extends State<MarketHomePage> {
             else
               ..._alertCards.map(_alertSymbolCard),
             const SizedBox(height: 14),
-            _sectionTitle('USDT Futures', 'به‌روزرسانی هر $_refreshSeconds ثانیه'),
             _sectionTitle(
               'USDT Futures',
               'به‌روزرسانی هر $_refreshSeconds ثانیه',
