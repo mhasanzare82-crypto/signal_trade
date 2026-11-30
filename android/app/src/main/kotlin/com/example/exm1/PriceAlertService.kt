@@ -28,6 +28,7 @@ class PriceAlertService : Service() {
     private val executor = Executors.newSingleThreadScheduledExecutor()
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    @Volatile private var pollingStarted = false
 
     override fun onCreate() {
         super.onCreate()
@@ -36,14 +37,12 @@ class PriceAlertService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         startAsForeground()
-        if (executor.isShutdown) return START_NOT_STICKY
-        if (executorQueueEmpty()) {
+        if (!pollingStarted && !executor.isShutdown) {
+            pollingStarted = true
             executor.scheduleWithFixedDelay({ pollAlerts() }, 0, 60, TimeUnit.SECONDS)
         }
         return START_STICKY
     }
-
-    private fun executorQueueEmpty(): Boolean = executor.queue.isEmpty()
 
     private fun startAsForeground() {
         val notification = Notification.Builder(this, SERVICE_CHANNEL)
@@ -77,7 +76,8 @@ class PriceAlertService : Service() {
                 val source = alert.getString("source")
                 val target = alert.getDouble("target")
                 val direction = alert.getString("direction")
-                val price = fetchPrice(source, symbol) ?: continue
+                val sourceSymbol = alert.optString("sourceSymbol", symbol)
+                val price = fetchPrice(source, sourceSymbol) ?: continue
                 val inside = if (direction == "cross_up") price >= target else price <= target
                 val armed = alert.optBoolean("armed", true)
                 if (inside && armed) {
