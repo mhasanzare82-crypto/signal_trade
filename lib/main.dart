@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'models/crypto_quote.dart';
 import 'models/market_price.dart';
+import 'pages/price_alert_page.dart';
 import 'services/binance_futures_service.dart';
 import 'services/crypto_market_cache.dart';
 import 'services/external_market_services.dart';
@@ -420,6 +421,13 @@ class _MarketHomePageState extends State<MarketHomePage> {
   Widget build(BuildContext context) {
     final binanceQuote = _quoteFor(_binanceQuotes, _selectedSymbol);
     final lbankQuote = _quoteFor(_lbankQuotes, _selectedSymbol);
+    final selectedQuote = switch (_selectedSource) {
+      'Binance' => binanceQuote,
+      'LBank' => lbankQuote,
+      'Deriv' => _derivQuote,
+      'biquote' => _biquoteQuote,
+      _ => null,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -498,13 +506,33 @@ class _MarketHomePageState extends State<MarketHomePage> {
                 ),
               )
             else
-              _selectedAssetCard(
-                _selectedSymbol!,
-                _selectedSource,
-                binanceQuote,
-                lbankQuote,
-                _derivQuote,
-                _biquoteQuote,
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  final symbol = _selectedSymbol!;
+                  final source = _selectedSource ?? 'Binance';
+                  final sourceSymbol = source == 'Deriv'
+                      ? (_derivSourceSymbolFor(symbol) ?? symbol)
+                      : symbol;
+                  Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => PriceAlertPage(
+                        symbol: symbol,
+                        source: source,
+                        sourceSymbol: sourceSymbol,
+                        currentPrice: selectedQuote?.price,
+                      ),
+                    ),
+                  );
+                },
+                child: _selectedAssetCard(
+                  _selectedSymbol!,
+                  _selectedSource,
+                  binanceQuote,
+                  lbankQuote,
+                  _derivQuote,
+                  _biquoteQuote,
+                ),
               ),
             const SizedBox(height: 14),
             const Text(

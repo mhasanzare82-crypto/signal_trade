@@ -9,6 +9,7 @@ on:
       - feature/asset-search-selection-cache
       - feature/add-deriv-biquote-feeds
       - feature/persist-source-tagged-symbol-catalog
+      - feature/native-price-alert-monitor
   pull_request:
     branches:
       - main
