@@ -25,7 +25,6 @@ class AlertDetailPage extends StatelessWidget {
     final imagePath = (alert['imagePath'] as String?) ?? '';
     final soundPath = (alert['soundPath'] as String?) ?? '';
     final enabled = alert['enabled'] as bool? ?? false;
-    final armed = alert['armed'] as bool? ?? true;
     final vibration = alert['vibrationEnabled'] as bool? ?? true;
     final direction = alert['direction'] as String? ?? 'cross_up';
     final repeatCount = (alert['repeatCount'] as num?)?.toInt() ?? 1;
@@ -63,7 +62,7 @@ class AlertDetailPage extends StatelessWidget {
                 const SizedBox(height: 14),
                 Text(
                   enabled
-                      ? (armed ? 'وضعیت: فعال و آمادهٔ اعلان' : 'وضعیت: فعال؛ منتظر خروج و عبور مجدد')
+                      ? 'وضعیت: فعال؛ در انتظار عبور بعدی'
                       : 'وضعیت: غیرفعال',
                   style: TextStyle(
                     color: enabled ? _accent : Colors.white60,
@@ -133,8 +132,14 @@ class AlertDetailPage extends StatelessWidget {
                 _detailRow('دارایی', symbol),
                 _detailRow('منبع قیمت', source),
                 _detailRow('قیمت هدف', formatPrice(alert['target'] as num?)),
-                _detailRow('جهت عبور',
-                    direction == 'cross_up' ? 'عبور از پایین به بالا' : 'عبور از بالا به پایین'),
+                _detailRow('شرط عبور',
+                    direction == 'cross_up'
+                        ? 'فقط عبور صعودی'
+                        : direction == 'cross_down'
+                            ? 'فقط عبور نزولی'
+                            : direction == 'both'
+                                ? 'هر دو جهت'
+                                : 'فقط عبور صعودی'),
                 _detailRow('آخرین قیمت ثبت‌شده', formatPrice(alert['lastPrice'] as num?)),
               ],
             ),

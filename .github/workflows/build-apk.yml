@@ -13,12 +13,14 @@ on:
       - feature/rich-price-alerts
       - feature/home-alert-symbol-cards
       - feature/alert-detail-fullscreen-image
+      - feature/alert-crossing-conditions
   pull_request:
     branches:
       - main
       - feature/native-price-alert-monitor
       - feature/rich-price-alerts
       - feature/home-alert-symbol-cards
+      - feature/alert-detail-fullscreen-image
   workflow_dispatch:
 
 permissions:

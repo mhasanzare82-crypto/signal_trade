@@ -147,9 +147,19 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
         'vibrationEnabled': _vibrationEnabled,
         'direction': _direction,
         'enabled': existing?['enabled'] as bool? ?? true,
+        // A changed target/condition needs a fresh baseline sample. This avoids
+        // treating an edit as a real market crossing.
         'armed': true,
-        'lastPrice': existing?['lastPrice'],
-        'lastCheckedAt': existing?['lastCheckedAt'],
+        'lastPrice': existing != null &&
+                (existing['target'] as num?)?.toDouble() == target &&
+                (existing['direction'] as String? ?? 'cross_up') == _direction
+            ? existing['lastPrice']
+            : null,
+        'lastCheckedAt': existing != null &&
+                (existing['target'] as num?)?.toDouble() == target &&
+                (existing['direction'] as String? ?? 'cross_up') == _direction
+            ? existing['lastCheckedAt']
+            : null,
         'lastTriggeredAt': null,
       };
       await _channel.invokeMethod<bool>('saveAlert', {'alert': alert});
@@ -304,12 +314,13 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('جهت عبور قیمت', style: TextStyle(color: Colors.white70)),
+          const Text('شرط عبور', style: TextStyle(color: Colors.white70)),
           const SizedBox(height: 8),
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'cross_up', label: Text('عبور از پایین به بالا'), icon: Icon(Icons.trending_up)),
-              ButtonSegment(value: 'cross_down', label: Text('عبور از بالا به پایین'), icon: Icon(Icons.trending_down)),
+              ButtonSegment(value: 'cross_up', label: Text('صعودی'), icon: Icon(Icons.trending_up)),
+              ButtonSegment(value: 'cross_down', label: Text('نزولی'), icon: Icon(Icons.trending_down)),
+              ButtonSegment(value: 'both', label: Text('هر دو'), icon: Icon(Icons.swap_vert)),
             ],
             selected: {_direction},
             onSelectionChanged: (value) => setState(() => _direction = value.first),
@@ -346,7 +357,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
             ..._alerts.map(_alertTile),
           const SizedBox(height: 14),
           const Text(
-            'پس از اولین اعلان، هشدار خاموش نمی‌شود. تا وقتی قیمت از محدوده شرط خارج نشده، اعلان تکرار نخواهد شد؛ با خروج و عبور دوباره، اعلان مجدداً ارسال می‌شود.',
+            'هر بار که قیمت از یک سمت به سمت دیگرِ قیمت هدف عبور کند، مطابق شرط انتخاب‌شده اعلان ارسال می‌شود. ماندن قیمت در یک سمت هدف باعث اعلان تکراری نخواهد شد.',
             style: TextStyle(color: Colors.white54, fontSize: 11, height: 1.6),
           ),
         ],
@@ -356,7 +367,6 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
 
   Widget _alertTile(Map<String, dynamic> alert) {
     final enabled = alert['enabled'] as bool? ?? false;
-    final armed = alert['armed'] as bool? ?? true;
     final direction = alert['direction'] as String? ?? 'cross_up';
     return Card(
       color: const Color(0xFF1A222E),
@@ -370,7 +380,7 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
               onChanged: (value) => _toggleAlert(alert, value),
               title: Text(((alert['title'] as String?)?.trim().isNotEmpty == true) ? (alert['title'] as String) : _formatPrice(alert['target'] as num?), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 18)),
               subtitle: Text(
-                '${direction == 'cross_up' ? 'عبور از پایین به بالا' : 'عبور از بالا به پایین'} · ${enabled ? (armed ? 'فعال و آماده اعلان' : 'فعال؛ منتظر خروج و عبور مجدد') : 'غیرفعال'}',
+                '${direction == 'cross_up' ? 'صعودی' : direction == 'cross_down' ? 'نزولی' : direction == 'both' ? 'هر دو جهت' : 'صعودی'} · ${enabled ? 'فعال؛ پایش شرط عبور' : 'غیرفعال'}',
                 style: const TextStyle(color: Colors.white60, fontSize: 11),
               ),
             ),
