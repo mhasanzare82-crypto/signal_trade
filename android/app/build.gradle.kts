@@ -3,6 +3,10 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+}
+
 android {
     namespace = "com.mhasanzare82.signaltrade"
     compileSdk = flutter.compileSdkVersion
