@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'alert_detail_page.dart';
+
 class PriceAlertPage extends StatefulWidget {
   const PriceAlertPage({
     super.key,
@@ -101,50 +103,12 @@ class _PriceAlertPageState extends State<PriceAlertPage> {
   }
 
   Future<void> _showAlertDetails(Map<String, dynamic> alert) async {
-    final imagePath = (alert['imagePath'] as String?) ?? '';
-    final title = (alert['title'] as String?)?.trim() ?? '';
-    final description = (alert['description'] as String?)?.trim() ?? '';
     if (!mounted) return;
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: const Color(0xFF18212D),
-      builder: (sheetContext) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title.isEmpty ? 'هشدار ${alert['symbol']}' : title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 12),
-              if (imagePath.isNotEmpty && File(imagePath).existsSync()) ...[
-                ClipRRect(borderRadius: BorderRadius.circular(12), child: Image.file(File(imagePath), width: double.infinity, height: 210, fit: BoxFit.contain)),
-                const SizedBox(height: 12),
-              ],
-              if (description.isNotEmpty) ...[
-                const Text('توضیحات', style: TextStyle(color: Color(0xFF39C6A5), fontWeight: FontWeight.w700)),
-                const SizedBox(height: 5),
-                Text(description, style: const TextStyle(height: 1.6)),
-                const SizedBox(height: 14),
-              ],
-              Text('دارایی: ${alert['symbol']} · منبع: ${alert['source']}'),
-              const SizedBox(height: 6),
-              Text('قیمت هدف: ${_formatPrice(alert['target'] as num?)}'),
-              const SizedBox(height: 6),
-              Text('جهت: ${alert['direction'] == 'cross_up' ? 'عبور از پایین به بالا' : 'عبور از بالا به پایین'}'),
-              const SizedBox(height: 6),
-              Text('تکرار زنگ: ${(alert['repeatCount'] as num?)?.toInt() ?? 1} بار'),
-              const SizedBox(height: 6),
-              Text('شدت صدا: ${(alert['volumePercent'] as num?)?.toInt() ?? 100}٪'),
-              const SizedBox(height: 6),
-              Text('لرزش: ${(alert['vibrationEnabled'] as bool? ?? true) ? 'روشن' : 'خاموش'}'),
-              const SizedBox(height: 6),
-              Text('صدای اختصاصی: ${(alert['soundPath'] as String?)?.isNotEmpty == true ? 'انتخاب شده' : 'صدای پیش‌فرض گوشی'}'),
-              const SizedBox(height: 12),
-              Align(alignment: AlignmentDirectional.centerEnd, child: TextButton(onPressed: () => Navigator.pop(sheetContext), child: const Text('بستن'))),
-            ],
-          ),
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AlertDetailPage(
+          alert: Map<String, dynamic>.from(alert),
+          formatPrice: _formatPrice,
         ),
       ),
     );
