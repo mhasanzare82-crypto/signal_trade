@@ -12,6 +12,8 @@ class CryptoMarketCache {
   static const _selectedSymbolKey = 'crypto_selected_symbol_v1';
   static const _derivKey = 'crypto_cache_deriv_quotes_v1';
   static const _biquoteKey = 'crypto_cache_biquote_quotes_v1';
+  static const _derivSymbolsKey = 'crypto_cache_deriv_symbols_v1';
+  static const _biquoteSymbolsKey = 'crypto_cache_biquote_symbols_v1';
 
   Future<String?> loadSelectedSymbol() async {
     final prefs = await SharedPreferences.getInstance();
@@ -26,6 +28,23 @@ class CryptoMarketCache {
   Future<void> clearSelectedSymbol() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_selectedSymbolKey);
+  }
+
+  Future<List<String>> loadDerivSymbols() => _loadSymbols(_derivSymbolsKey);
+  Future<List<String>> loadBiquoteSymbols() => _loadSymbols(_biquoteSymbolsKey);
+  Future<void> saveDerivSymbols(List<String> symbols) =>
+      _saveSymbols(_derivSymbolsKey, symbols);
+  Future<void> saveBiquoteSymbols(List<String> symbols) =>
+      _saveSymbols(_biquoteSymbolsKey, symbols);
+
+  Future<List<String>> _loadSymbols(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getStringList(key) ?? const [];
+  }
+
+  Future<void> _saveSymbols(String key, List<String> symbols) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(key, symbols);
   }
 
   Future<List<CryptoQuote>> loadDerivQuotes() => _loadQuotes(_derivKey);
