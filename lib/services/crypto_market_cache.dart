@@ -10,6 +10,8 @@ class CryptoMarketCache {
   static const _binanceKey = 'crypto_cache_binance_quotes_v1';
   static const _lbankKey = 'crypto_cache_lbank_quotes_v1';
   static const _selectedSymbolKey = 'crypto_selected_symbol_v1';
+  static const _derivKey = 'crypto_cache_deriv_quotes_v1';
+  static const _biquoteKey = 'crypto_cache_biquote_quotes_v1';
 
   Future<String?> loadSelectedSymbol() async {
     final prefs = await SharedPreferences.getInstance();
@@ -25,6 +27,13 @@ class CryptoMarketCache {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_selectedSymbolKey);
   }
+
+  Future<List<CryptoQuote>> loadDerivQuotes() => _loadQuotes(_derivKey);
+  Future<List<CryptoQuote>> loadBiquoteQuotes() => _loadQuotes(_biquoteKey);
+  Future<void> saveDerivQuotes(List<CryptoQuote> quotes) =>
+      _saveQuotes(_derivKey, quotes);
+  Future<void> saveBiquoteQuotes(List<CryptoQuote> quotes) =>
+      _saveQuotes(_biquoteKey, quotes);
 
   Future<List<CryptoQuote>> loadBinanceQuotes() => _loadQuotes(_binanceKey);
   Future<List<CryptoQuote>> loadLbankQuotes() => _loadQuotes(_lbankKey);
