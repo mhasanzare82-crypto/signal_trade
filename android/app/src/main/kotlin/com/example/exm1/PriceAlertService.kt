@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -29,10 +30,13 @@ class PriceAlertService : Service() {
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     private val prefs by lazy { getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     @Volatile private var pollingStarted = false
+    private var cpuWakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
         createNotificationChannels()
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        cpuWakeLock = powerManager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SignalTrade:PriceAlertMonitor").apply { acquire() }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -219,6 +223,8 @@ class PriceAlertService : Service() {
 
     override fun onDestroy() {
         if (!executor.isShutdown) executor.shutdownNow()
+        if (cpuWakeLock?.isHeld == true) cpuWakeLock?.release()
+        cpuWakeLock = null
         http.dispatcher.executorService.shutdown()
         super.onDestroy()
     }
