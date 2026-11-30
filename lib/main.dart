@@ -187,6 +187,11 @@ class _MarketHomePageState extends State<MarketHomePage> {
     await _cache.saveSelectedSymbol(symbol);
   }
 
+  Future<void> _clearAssetSelection() async {
+    setState(() => _selectedSymbol = null);
+    await _cache.clearSelectedSymbol();
+  }
+
   Future<void> _changeRefresh(int seconds) async {
     await MarketSettings.saveRefreshSeconds(seconds);
     if (!mounted) return;
@@ -360,7 +365,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
                     onPressed: () {
                       controller.clear();
                       focusNode.requestFocus();
-                      setState(() => _selectedSymbol = null);
+                      _clearAssetSelection();
                     },
                   ),
           ),
