@@ -9,6 +9,8 @@ import '../models/crypto_quote.dart';
 class CryptoMarketCache {
   static const _binanceKey = 'crypto_cache_binance_quotes_v1';
   static const _lbankKey = 'crypto_cache_lbank_quotes_v1';
+  static const _lbankSymbolsKey = 'crypto_cache_lbank_symbols_v1';
+  static const _selectedSourceKey = 'crypto_selected_source_v1';
   static const _selectedSymbolKey = 'crypto_selected_symbol_v1';
   static const _derivKey = 'crypto_cache_deriv_quotes_v1';
   static const _biquoteKey = 'crypto_cache_biquote_quotes_v1';
@@ -25,10 +27,29 @@ class CryptoMarketCache {
     await prefs.setString(_selectedSymbolKey, symbol);
   }
 
+  Future<String?> loadSelectedSource() async {
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString(_selectedSourceKey);
+  }
+
+  Future<void> saveSelectedSource(String source) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_selectedSourceKey, source);
+  }
+
+  Future<void> clearSelectedSource() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_selectedSourceKey);
+  }
+
   Future<void> clearSelectedSymbol() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_selectedSymbolKey);
   }
+
+  Future<List<String>> loadLbankSymbols() => _loadSymbols(_lbankSymbolsKey);
+  Future<void> saveLbankSymbols(List<String> symbols) =>
+      _saveSymbols(_lbankSymbolsKey, symbols);
 
   Future<List<String>> loadDerivSymbols() => _loadSymbols(_derivSymbolsKey);
   Future<List<String>> loadBiquoteSymbols() => _loadSymbols(_biquoteSymbolsKey);
