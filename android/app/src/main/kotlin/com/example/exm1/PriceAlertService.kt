@@ -14,6 +14,8 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import okhttp3.OkHttpClient
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
@@ -137,8 +139,8 @@ class PriceAlertService : Service() {
     }
 
     private fun post(url: String, json: String): String {
-        val body = okhttp3.RequestBody.create(
-            okhttp3.MediaType.parse("application/json; charset=utf-8"), json
+        val body = json.toRequestBody(
+            "application/json; charset=utf-8".toMediaType()
         )
         val request = Request.Builder().url(url).post(body).header("Accept", "application/json").build()
         http.newCall(request).execute().use { response ->
