@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.media.RingtoneManager
+import android.net.Uri
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.content.Context
@@ -190,10 +192,11 @@ class PriceAlertService : Service() {
 
     private fun playAlertFeedback(alert: JSONObject) {
         val soundPath = alert.optString("soundPath").takeIf { it.isNotBlank() }
+        val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val repeatCount = alert.optInt("repeatCount", 1).coerceIn(1, 10)
         if (alert.optBoolean("vibrationEnabled", true)) {
             try {
-                val vibrator = getSystemService(Vibrator::class.java)
+                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
                 if (vibrator != null && vibrator.hasVibrator()) {
                     if (Build.VERSION.SDK_INT >= 26) {
                         vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 350, 180, 350), -1))
@@ -204,7 +207,7 @@ class PriceAlertService : Service() {
                 }
             } catch (_: Exception) { }
         }
-        if (soundPath == null) return
+        if (soundPath == null && defaultSound == null) return
         mainHandler.post {
             try {
                 alertPlayer?.release()
@@ -217,7 +220,7 @@ class PriceAlertService : Service() {
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                         .build()
                 )
-                player.setDataSource(soundPath)
+                if (soundPath != null) player.setDataSource(soundPath) else player.setDataSource(this, defaultSound!!)
                 player.setOnCompletionListener { completed ->
                     remaining -= 1
                     if (remaining > 0) {
