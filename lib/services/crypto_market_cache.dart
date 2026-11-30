@@ -21,6 +21,11 @@ class CryptoMarketCache {
     await prefs.setString(_selectedSymbolKey, symbol);
   }
 
+  Future<void> clearSelectedSymbol() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_selectedSymbolKey);
+  }
+
   Future<List<CryptoQuote>> loadBinanceQuotes() => _loadQuotes(_binanceKey);
   Future<List<CryptoQuote>> loadLbankQuotes() => _loadQuotes(_lbankKey);
 
