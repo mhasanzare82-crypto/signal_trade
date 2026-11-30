@@ -171,7 +171,7 @@ class AlertDetailPage extends StatelessWidget {
   Widget _tag(String value, {Color color = _accent}) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
+          color: color.withOpacity(0.12),
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(value, style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w600)),
