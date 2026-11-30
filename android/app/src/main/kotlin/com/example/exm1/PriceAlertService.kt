@@ -194,6 +194,7 @@ class PriceAlertService : Service() {
         val soundPath = alert.optString("soundPath").takeIf { it.isNotBlank() }
         val defaultSound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val repeatCount = alert.optInt("repeatCount", 1).coerceIn(1, 10)
+        val volume = alert.optInt("volumePercent", 100).coerceIn(0, 100) / 100f
         if (alert.optBoolean("vibrationEnabled", true)) {
             try {
                 val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
