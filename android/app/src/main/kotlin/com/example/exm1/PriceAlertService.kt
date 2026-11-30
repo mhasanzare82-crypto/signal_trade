@@ -90,23 +90,33 @@ class PriceAlertService : Service() {
                 val symbol = alert.getString("symbol")
                 val source = alert.getString("source")
                 val target = alert.getDouble("target")
-                val direction = alert.getString("direction")
+                val direction = alert.optString("direction", "cross_up")
                 val sourceSymbol = alert.optString("sourceSymbol", symbol)
                 val cacheKey = "$source|$sourceSymbol"
                 val price = if (priceCache.containsKey(cacheKey)) priceCache[cacheKey] else fetchPrice(source, sourceSymbol).also { priceCache[cacheKey] = it }
                 if (price == null) continue
-                val inside = if (direction == "cross_up") price >= target else price <= target
-                val armed = alert.optBoolean("armed", true)
-                if (inside && armed) {
-                    playAlertFeedback(alert)
-                    showAlertNotification(alert, price)
-                    alert.put("armed", false)
-                    alert.put("lastTriggeredAt", System.currentTimeMillis())
-                    changed = true
-                } else if (!inside && !armed) {
-                    alert.put("armed", true)
-                    changed = true
+                val previousPrice = if (alert.has("lastPrice") && !alert.isNull("lastPrice")) {
+                    alert.optDouble("lastPrice").takeIf { it.isFinite() && it > 0 }
+                } else {
+                    null
                 }
+                // The first successful quote establishes a baseline only. A real
+                // crossing requires two consecutive samples on opposite sides.
+                val crossedUp = previousPrice != null && previousPrice < target && price >= target
+                val crossedDown = previousPrice != null && previousPrice > target && price <= target
+                val shouldTrigger = when (direction) {
+                    "cross_down" -> crossedDown
+                    "both" -> crossedUp || crossedDown
+                    else -> crossedUp // Also preserves legacy cross_up alerts.
+                }
+                if (shouldTrigger) {
+                    playAlertFeedback(alert)
+                    showAlertNotification(alert, price, crossedUp)
+                    alert.put("lastTriggeredAt", System.currentTimeMillis())
+                }
+                // Updating the baseline after every quote naturally re-arms the
+                // alert for the next crossing, in either permitted direction.
+                alert.put("armed", true)
                 alert.put("lastPrice", price)
                 alert.put("lastCheckedAt", System.currentTimeMillis())
                 changed = true
@@ -246,11 +256,11 @@ class PriceAlertService : Service() {
         }
     }
 
-    private fun showAlertNotification(alert: JSONObject, price: Double) {
+    private fun showAlertNotification(alert: JSONObject, price: Double, crossedUp: Boolean) {
         val symbol = alert.optString("symbol")
         val source = alert.optString("source")
         val target = alert.optDouble("target")
-        val directionText = if (alert.optString("direction") == "cross_up") "از پایین به بالا" else "از بالا به پایین"
+        val directionText = if (crossedUp) "از پایین به بالا" else "از بالا به پایین"
         val alertTitle = alert.optString("title").takeIf { it.isNotBlank() } ?: "هشدار قیمت $symbol"
         val description = alert.optString("description").takeIf { it.isNotBlank() }
         val intent = Intent(this, MainActivity::class.java).apply {
