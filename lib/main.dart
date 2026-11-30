@@ -79,7 +79,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
     final symbols = <String>{
       ..._binanceQuotes.map((quote) => quote.symbol.toUpperCase()),
       ..._lbankQuotes.map((quote) => quote.symbol.toUpperCase()),
-      ..._derivSymbols.map((symbol) => symbol.toUpperCase()),
+      ..._derivSymbols.map(_displayDerivSymbol),
       ..._biquoteSymbols.map((symbol) => symbol.toUpperCase()),
     }.toList()
       ..sort();
@@ -184,14 +184,43 @@ class _MarketHomePageState extends State<MarketHomePage> {
     ]);
   }
 
+  String _displayDerivSymbol(String symbol) {
+    final upper = symbol.toUpperCase();
+    return upper.startsWith('FRX') ? upper.substring(3) : upper;
+  }
+
+  String? _derivSourceSymbolFor(String selected) {
+    for (final sourceSymbol in _derivSymbols) {
+      if (_displayDerivSymbol(sourceSymbol) == selected.toUpperCase()) {
+        return sourceSymbol;
+      }
+    }
+    return null;
+  }
+
   Future<void> _refreshDeriv() async {
     if (mounted) setState(() => _loadingDeriv = true);
     try {
       final symbols = await _deriv.fetchSymbols();
       CryptoQuote? quote;
       final selected = _selectedSymbol;
-      if (selected != null && symbols.contains(selected)) {
-        quote = await _deriv.fetchQuote(selected);
+      String? sourceSymbol;
+      if (selected != null) {
+        for (final item in symbols) {
+          if (_displayDerivSymbol(item) == selected) {
+            sourceSymbol = item;
+            break;
+          }
+        }
+      }
+      if (selected != null && sourceSymbol != null) {
+        final received = await _deriv.fetchQuote(sourceSymbol);
+        quote = CryptoQuote(
+          symbol: selected,
+          price: received.price,
+          exchange: received.exchange,
+          updatedAt: received.updatedAt,
+        );
       }
       await _cache.saveDerivSymbols(symbols);
       await _cache.saveDerivQuotes(quote == null ? [] : [quote]);
@@ -236,10 +265,17 @@ class _MarketHomePageState extends State<MarketHomePage> {
     final symbol = _selectedSymbol;
     if (symbol == null) return;
     final tasks = <Future<void>>[];
-    if (_derivSymbols.contains(symbol)) {
+    final derivSourceSymbol = _derivSourceSymbolFor(symbol);
+    if (derivSourceSymbol != null) {
       tasks.add(() async {
         try {
-          final quote = await _deriv.fetchQuote(symbol);
+          final received = await _deriv.fetchQuote(derivSourceSymbol);
+          final quote = CryptoQuote(
+            symbol: symbol,
+            price: received.price,
+            exchange: received.exchange,
+            updatedAt: received.updatedAt,
+          );
           await _cache.saveDerivQuotes([quote]);
           if (mounted && _selectedSymbol == symbol) {
             setState(() => _derivQuote = quote);
