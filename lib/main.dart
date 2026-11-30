@@ -37,6 +37,12 @@ class SignalTradeApp extends StatelessWidget {
       );
 }
 
+class AssetSearchEntry {
+  const AssetSearchEntry({required this.symbol, required this.source});
+  final String symbol;
+  final String source;
+}
+
 class MarketHomePage extends StatefulWidget {
   const MarketHomePage({super.key});
 
@@ -58,11 +64,13 @@ class _MarketHomePageState extends State<MarketHomePage> {
   MarketPrice? _gold;
   List<CryptoQuote> _binanceQuotes = [];
   List<CryptoQuote> _lbankQuotes = [];
+  List<String> _lbankSymbols = [];
   List<String> _derivSymbols = [];
   List<String> _biquoteSymbols = [];
   CryptoQuote? _derivQuote;
   CryptoQuote? _biquoteQuote;
   String? _selectedSymbol;
+  String? _selectedSource;
 
   String _goldStatus = 'در حال اتصال به XAUS…';
   String _binanceStatus = 'در انتظار دریافت';
@@ -75,15 +83,25 @@ class _MarketHomePageState extends State<MarketHomePage> {
   bool _loadingDeriv = false;
   bool _loadingBiquote = false;
 
-  List<String> get _symbols {
-    final symbols = <String>{
-      ..._binanceQuotes.map((quote) => quote.symbol.toUpperCase()),
-      ..._lbankQuotes.map((quote) => quote.symbol.toUpperCase()),
-      ..._derivSymbols.map(_displayDerivSymbol),
-      ..._biquoteSymbols.map((symbol) => symbol.toUpperCase()),
-    }.toList()
-      ..sort();
-    return symbols;
+  List<AssetSearchEntry> get _assetEntries {
+    final entries = <String, AssetSearchEntry>{};
+    void add(String symbol, String source) {
+      final normalized = symbol.trim().toUpperCase();
+      if (normalized.isNotEmpty) {
+        entries['$source|$normalized'] = AssetSearchEntry(symbol: normalized, source: source);
+      }
+    }
+    for (final symbol in _lbankSymbols) { add(symbol, 'LBank'); }
+    for (final quote in _lbankQuotes) { add(quote.symbol, 'LBank'); }
+    for (final symbol in _biquoteSymbols) { add(symbol, 'biquote'); }
+    for (final quote in _binanceQuotes) { add(quote.symbol, 'Binance'); }
+    for (final symbol in _derivSymbols) { add(_displayDerivSymbol(symbol), 'Deriv'); }
+    final result = entries.values.toList()
+      ..sort((left, right) {
+        final bySymbol = left.symbol.compareTo(right.symbol);
+        return bySymbol != 0 ? bySymbol : left.source.compareTo(right.source);
+      });
+    return result;
   }
 
   @override
