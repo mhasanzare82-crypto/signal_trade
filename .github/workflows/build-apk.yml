@@ -8,6 +8,7 @@ on:
       - feature/oanda-market-data-foundation
       - feature/asset-search-selection-cache
       - feature/add-deriv-biquote-feeds
+      - feature/persist-source-tagged-symbol-catalog
   pull_request:
     branches:
       - main

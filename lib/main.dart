@@ -37,6 +37,12 @@ class SignalTradeApp extends StatelessWidget {
       );
 }
 
+class AssetSearchEntry {
+  const AssetSearchEntry({required this.symbol, required this.source});
+  final String symbol;
+  final String source;
+}
+
 class MarketHomePage extends StatefulWidget {
   const MarketHomePage({super.key});
 
@@ -58,11 +64,13 @@ class _MarketHomePageState extends State<MarketHomePage> {
   MarketPrice? _gold;
   List<CryptoQuote> _binanceQuotes = [];
   List<CryptoQuote> _lbankQuotes = [];
+  List<String> _lbankSymbols = [];
   List<String> _derivSymbols = [];
   List<String> _biquoteSymbols = [];
   CryptoQuote? _derivQuote;
   CryptoQuote? _biquoteQuote;
   String? _selectedSymbol;
+  String? _selectedSource;
 
   String _goldStatus = 'در حال اتصال به XAUS…';
   String _binanceStatus = 'در انتظار دریافت';
@@ -75,15 +83,25 @@ class _MarketHomePageState extends State<MarketHomePage> {
   bool _loadingDeriv = false;
   bool _loadingBiquote = false;
 
-  List<String> get _symbols {
-    final symbols = <String>{
-      ..._binanceQuotes.map((quote) => quote.symbol.toUpperCase()),
-      ..._lbankQuotes.map((quote) => quote.symbol.toUpperCase()),
-      ..._derivSymbols.map(_displayDerivSymbol),
-      ..._biquoteSymbols.map((symbol) => symbol.toUpperCase()),
-    }.toList()
-      ..sort();
-    return symbols;
+  List<AssetSearchEntry> get _assetEntries {
+    final entries = <String, AssetSearchEntry>{};
+    void add(String symbol, String source) {
+      final normalized = symbol.trim().toUpperCase();
+      if (normalized.isNotEmpty) {
+        entries['$source|$normalized'] = AssetSearchEntry(symbol: normalized, source: source);
+      }
+    }
+    for (final symbol in _lbankSymbols) { add(symbol, 'LBank'); }
+    for (final quote in _lbankQuotes) { add(quote.symbol, 'LBank'); }
+    for (final symbol in _biquoteSymbols) { add(symbol, 'biquote'); }
+    for (final quote in _binanceQuotes) { add(quote.symbol, 'Binance'); }
+    for (final symbol in _derivSymbols) { add(_displayDerivSymbol(symbol), 'Deriv'); }
+    final result = entries.values.toList()
+      ..sort((left, right) {
+        final bySymbol = left.symbol.compareTo(right.symbol);
+        return bySymbol != 0 ? bySymbol : left.source.compareTo(right.source);
+      });
+    return result;
   }
 
   @override
@@ -99,6 +117,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
       _cache.loadBinanceQuotes(),
       _cache.loadLbankQuotes(),
       _cache.loadSelectedSymbol(),
+      _cache.loadSelectedSource(),
+      _cache.loadLbankSymbols(),
       _cache.loadDerivSymbols(),
       _cache.loadBiquoteSymbols(),
       _cache.loadDerivQuotes(),
@@ -111,15 +131,19 @@ class _MarketHomePageState extends State<MarketHomePage> {
     final binanceQuotes = results[1] as List<CryptoQuote>;
     final lbankQuotes = results[2] as List<CryptoQuote>;
     final savedSymbol = results[3] as String?;
-    final derivSymbols = results[4] as List<String>;
-    final biquoteSymbols = results[5] as List<String>;
-    final derivQuotes = results[6] as List<CryptoQuote>;
-    final biquoteQuotes = results[7] as List<CryptoQuote>;
+    final savedSource = results[4] as String?;
+    final lbankSymbols = results[5] as List<String>;
+    final derivSymbols = results[6] as List<String>;
+    final biquoteSymbols = results[7] as List<String>;
+    final derivQuotes = results[8] as List<CryptoQuote>;
+    final biquoteQuotes = results[9] as List<CryptoQuote>;
 
     setState(() {
       _refreshSeconds = seconds;
       _binanceQuotes = binanceQuotes;
       _lbankQuotes = lbankQuotes;
+      _lbankSymbols = lbankSymbols;
+      _selectedSource = savedSource;
       _derivSymbols = derivSymbols;
       _biquoteSymbols = biquoteSymbols;
       _derivQuote = _quoteFor(derivQuotes, savedSymbol);
@@ -130,7 +154,9 @@ class _MarketHomePageState extends State<MarketHomePage> {
       if (binanceQuotes.isNotEmpty) {
         _binanceStatus = 'اطلاعات ذخیره‌شده · ${binanceQuotes.length} نماد';
       }
-      if (lbankQuotes.isNotEmpty) {
+      if (lbankSymbols.isNotEmpty) {
+        _lbankStatus = 'اطلاعات ذخیره‌شده · ${lbankSymbols.length} نماد';
+      } else if (lbankQuotes.isNotEmpty) {
         _lbankStatus = 'اطلاعات ذخیره‌شده · ${lbankQuotes.length} نماد';
       }
       if (derivSymbols.isNotEmpty) {
@@ -223,7 +249,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
         );
       }
       await _cache.saveDerivSymbols(symbols);
-      await _cache.saveDerivQuotes(quote == null ? [] : [quote]);
+      if (quote != null) await _cache.saveDerivQuotes([quote]);
       if (!mounted) return;
       setState(() {
         _derivSymbols = symbols;
@@ -247,7 +273,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
         quote = await _biquote.fetchQuote(selected);
       }
       await _cache.saveBiquoteSymbols(symbols);
-      await _cache.saveBiquoteQuotes(quote == null ? [] : [quote]);
+      if (quote != null) await _cache.saveBiquoteQuotes([quote]);
       if (!mounted) return;
       setState(() {
         _biquoteSymbols = symbols;
@@ -319,39 +345,55 @@ class _MarketHomePageState extends State<MarketHomePage> {
 
   Future<void> _refreshLbank() async {
     try {
+      final symbols = await _lbank.fetchSymbols();
+      await _cache.saveLbankSymbols(symbols);
+      if (mounted) {
+        setState(() {
+          _lbankSymbols = symbols;
+          _lbankStatus = 'فهرست به‌روز · ${symbols.length} نماد';
+        });
+      }
+    } catch (_) {
+      // Keep the last successful catalog after a temporary outage.
+    }
+    try {
       final quotes = await _lbank.fetchAll();
       await _cache.saveLbankQuotes(quotes);
       if (!mounted) return;
       setState(() {
         _lbankQuotes = quotes;
-        _lbankStatus = 'متصل · ${quotes.length} نماد';
+        _lbankStatus = 'متصل · ${_lbankSymbols.isNotEmpty ? _lbankSymbols.length : quotes.length} نماد';
       });
     } catch (error) {
-      if (mounted) setState(() => _lbankStatus = 'خطا در دریافت LBank');
+      if (mounted) setState(() => _lbankStatus = 'خطا در دریافت LBank · فهرست ذخیره‌شده حفظ شد');
     } finally {
       if (mounted) setState(() => _loadingLbank = false);
     }
   }
 
-  Future<void> _selectSymbol(String value) async {
-    final symbol = value.trim().toUpperCase();
-    if (symbol.isEmpty || !_symbols.contains(symbol)) return;
+  Future<void> _selectSymbol(AssetSearchEntry entry) async {
+    final symbol = entry.symbol.trim().toUpperCase();
+    if (symbol.isEmpty) return;
     setState(() {
       _selectedSymbol = symbol;
+      _selectedSource = entry.source;
       _derivQuote = null;
       _biquoteQuote = null;
     });
     await _cache.saveSelectedSymbol(symbol);
+    await _cache.saveSelectedSource(entry.source);
     await _refreshExternalQuotes();
   }
 
   Future<void> _clearAssetSelection() async {
     setState(() {
       _selectedSymbol = null;
+      _selectedSource = null;
       _derivQuote = null;
       _biquoteQuote = null;
     });
     await _cache.clearSelectedSymbol();
+    await _cache.clearSelectedSource();
   }
 
   Future<void> _changeRefresh(int seconds) async {
@@ -458,6 +500,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
             else
               _selectedAssetCard(
                 _selectedSymbol!,
+                _selectedSource,
                 binanceQuote,
                 lbankQuote,
                 _derivQuote,
@@ -479,18 +522,14 @@ class _MarketHomePageState extends State<MarketHomePage> {
     );
   }
 
-  Widget _assetSearch() => Autocomplete<String>(
+  Widget _assetSearch() => Autocomplete<AssetSearchEntry>(
         key: ValueKey(_selectedSymbol ?? 'no-selected-symbol'),
-        initialValue: TextEditingValue(
-          text: _selectedSymbol ?? '',
-        ),
-        displayStringForOption: (symbol) => symbol,
+        initialValue: TextEditingValue(text: _selectedSymbol ?? ''),
+        displayStringForOption: (entry) => entry.symbol,
         optionsBuilder: (textEditingValue) {
           final query = textEditingValue.text.trim().toUpperCase();
-          if (query.isEmpty) return const Iterable<String>.empty();
-          return _symbols.where(
-            (symbol) => symbol.toUpperCase().contains(query),
-          );
+          if (query.isEmpty) return const Iterable<AssetSearchEntry>.empty();
+          return _assetEntries.where((entry) => entry.symbol.contains(query));
         },
         onSelected: _selectSymbol,
         optionsViewBuilder: (context, onSelected, options) => Align(
@@ -500,29 +539,26 @@ class _MarketHomePageState extends State<MarketHomePage> {
             color: const Color(0xFF202B39),
             borderRadius: BorderRadius.circular(12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 260),
+              constraints: const BoxConstraints(maxHeight: 280),
               child: ListView.builder(
                 padding: EdgeInsets.zero,
                 shrinkWrap: true,
                 itemCount: options.length,
                 itemBuilder: (context, index) {
-                  final symbol = options.elementAt(index);
+                  final entry = options.elementAt(index);
                   return ListTile(
                     dense: true,
-                    title: Text(
-                      symbol,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
+                    title: Text(entry.symbol, style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('منبع: ${entry.source}', style: const TextStyle(color: Colors.white60, fontSize: 11)),
                     trailing: const Icon(Icons.north_west, size: 16),
-                    onTap: () => onSelected(symbol),
+                    onTap: () => onSelected(entry),
                   );
                 },
               ),
             ),
           ),
         ),
-        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
-            TextField(
+        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) => TextField(
           controller: controller,
           focusNode: focusNode,
           textCapitalization: TextCapitalization.characters,
@@ -531,9 +567,9 @@ class _MarketHomePageState extends State<MarketHomePage> {
           decoration: InputDecoration(
             prefixIcon: const Icon(Icons.search),
             hintText: 'نام دارایی را وارد کنید؛ مثلاً BTC',
-            helperText: _symbols.isEmpty
-                ? 'پس از دریافت فهرست صرافی‌ها، جست‌وجو فعال می‌شود.'
-                : '${_symbols.length} نماد از چهار منبع',
+            helperText: _assetEntries.isEmpty
+                ? 'پس از دریافت فهرست منابع، جست‌وجو فعال می‌شود.'
+                : '${_assetEntries.length} نماد/منبع ذخیره‌شده',
             border: const OutlineInputBorder(),
             suffixIcon: controller.text.isEmpty
                 ? null
@@ -562,6 +598,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
 
   Widget _selectedAssetCard(
     String symbol,
+    String? selectedSource,
     CryptoQuote? binance,
     CryptoQuote? lbank,
     CryptoQuote? deriv,
@@ -586,7 +623,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
                   ),
                 ),
                 Text(
-                  symbol,
+                  '$symbol · ${selectedSource ?? 'منبع نامشخص'}',
                   style: const TextStyle(
                     color: Color(0xFF39C6A5),
                     fontWeight: FontWeight.w700,
