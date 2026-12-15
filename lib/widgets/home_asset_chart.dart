@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/market_candle.dart';
+import '../services/external_market_services.dart';
 import '../services/market_candle_service.dart';
 
 class HomeAssetChart extends StatefulWidget {
@@ -52,13 +53,60 @@ class _HomeAssetChartState extends State<HomeAssetChart> {
       });
     } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = error is UnsupportedError
-            ? 'برای ${widget.source} داده کندلی در این نسخه پشتیبانی نمی‌شود.'
-            : 'دریافت داده کندلی ناموفق بود: $error';
-        _loading = false;
-      });
+      if (error is UnsupportedError) {
+        final price = await _fetchLivePriceOnly();
+        if (!mounted) return;
+        setState(() {
+          _error = price == null
+              ? 'برای این دارایی در ${widget.source} داده کندلی یا قیمت لحظه‌ای قابل دریافت نیست.'
+              : 'قیمت لحظه‌ای موجود است: ${_format(price)} · تاریخچه کندلی از این منبع در دسترس نیست.';
+          _loading = false;
+        });
+      } else {
+        setState(() {
+          _error = 'دریافت داده کندلی ناموفق بود: $error';
+          _loading = false;
+        });
+      }
     }
+  }
+
+  Future<double?> _fetchLivePriceOnly() async {
+    if (widget.source == 'Deriv') {
+      final service = DerivMarketService();
+      try {
+        final symbols = await service.fetchSymbols();
+        String? sourceSymbol;
+        for (final candidate in symbols) {
+          final display = candidate.toUpperCase().startsWith('FRX')
+              ? candidate.substring(3)
+              : candidate;
+          if (display.toUpperCase() == widget.symbol.toUpperCase()) {
+            sourceSymbol = candidate;
+            break;
+          }
+        }
+        if (sourceSymbol == null) return null;
+        return (await service.fetchQuote(sourceSymbol)).price;
+      } catch (_) {
+        return null;
+      } finally {
+        service.dispose();
+      }
+    }
+    if (widget.source == 'biquote') {
+      final service = BiquoteMarketService();
+      try {
+        final symbols = await service.fetchSymbols();
+        if (!symbols.contains(widget.symbol)) return null;
+        return (await service.fetchQuote(widget.symbol)).price;
+      } catch (_) {
+        return null;
+      } finally {
+        service.dispose();
+      }
+    }
+    return null;
   }
 
   @override
@@ -145,7 +193,7 @@ class _CandlePainter extends CustomPainter {
       canvas.drawLine(Offset(plot.left, y), Offset(plot.right, y), gridPaint);
     }
     final slot = plot.width / candles.length;
-    final bodyWidth = (slot * 0.62).clamp(1.0, 9.0);
+    final bodyWidth = (slot * 0.62).clamp(1.0, 9.0).toDouble();
     double y(double price) => plot.bottom - ((price - low) / (high - low)) * plot.height;
     final wick = Paint()..strokeWidth = 1.2;
     final body = Paint()..style = PaintingStyle.fill;
