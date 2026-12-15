@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - main
+      - feature/home-asset-chart
       - feature/native-price-alert-monitor
       - feature/rich-price-alerts
   workflow_dispatch:
