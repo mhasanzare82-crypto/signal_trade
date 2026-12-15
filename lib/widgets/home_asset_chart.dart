@@ -9,10 +9,12 @@ class HomeAssetChart extends StatefulWidget {
     super.key,
     required this.symbol,
     required this.source,
+    this.livePrice,
   });
 
   final String symbol;
   final String source;
+  final double? livePrice;
 
   @override
   State<HomeAssetChart> createState() => _HomeAssetChartState();
@@ -53,21 +55,17 @@ class _HomeAssetChartState extends State<HomeAssetChart> {
       });
     } catch (error) {
       if (!mounted) return;
-      if (error is UnsupportedError) {
-        final price = await _fetchLivePriceOnly();
-        if (!mounted) return;
-        setState(() {
-          _error = price == null
-              ? 'برای این دارایی در ${widget.source} داده کندلی یا قیمت لحظه‌ای قابل دریافت نیست.'
-              : 'قیمت لحظه‌ای موجود است: ${_format(price)} · تاریخچه کندلی از این منبع در دسترس نیست.';
-          _loading = false;
-        });
-      } else {
-        setState(() {
-          _error = 'دریافت داده کندلی ناموفق بود: $error';
-          _loading = false;
-        });
-      }
+      final price = widget.livePrice ??
+          (error is UnsupportedError ? await _fetchLivePriceOnly() : null);
+      if (!mounted) return;
+      setState(() {
+        _error = price != null
+            ? 'قیمت لحظه‌ای موجود است: ${_format(price)} · داده کندلی در حال حاضر در دسترس نیست.'
+            : error is UnsupportedError
+                ? 'برای این دارایی در ${widget.source} داده کندلی یا قیمت لحظه‌ای قابل دریافت نیست.'
+                : 'دریافت داده کندلی ناموفق بود: $error';
+        _loading = false;
+      });
     }
   }
 
