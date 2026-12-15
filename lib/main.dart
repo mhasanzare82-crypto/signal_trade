@@ -11,9 +11,9 @@ import 'services/binance_futures_service.dart';
 import 'services/crypto_market_cache.dart';
 import 'services/external_market_services.dart';
 import 'services/lbank_futures_service.dart';
-import 'widgets/home_asset_chart.dart';
 import 'services/xaus_price_service.dart';
 import 'settings/market_settings.dart';
+import 'widgets/home_asset_chart.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
