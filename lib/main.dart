@@ -7,14 +7,13 @@ import 'package:flutter/services.dart';
 import 'models/crypto_quote.dart';
 import 'models/market_price.dart';
 import 'pages/price_alert_page.dart';
+import 'pages/asset_chart_page.dart';
 import 'services/binance_futures_service.dart';
 import 'services/crypto_market_cache.dart';
 import 'services/external_market_services.dart';
 import 'services/lbank_futures_service.dart';
 import 'services/xaus_price_service.dart';
 import 'settings/market_settings.dart';
-import 'widgets/home_asset_chart.dart';
-import 'widgets/oanda_tradingview_chart.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -106,9 +105,7 @@ class _MarketHomePageState extends State<MarketHomePage> {
     // OANDA instruments are searchable even when no OANDA account/API key exists.
     for (final symbol in const ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'XAGUSD']) { add(symbol, 'OANDA'); }
     for (final quote in _lbankQuotes) { add(quote.symbol, 'LBank'); }
-    for (final symbol in _biquoteSymbols) { add(symbol, 'biquote'); }
     for (final quote in _binanceQuotes) { add(quote.symbol, 'Binance'); }
-    for (final symbol in _derivSymbols) { add(_displayDerivSymbol(symbol), 'Deriv'); }
     final result = entries.values.toList()
       ..sort((left, right) {
         final bySymbol = left.symbol.compareTo(right.symbol);
@@ -634,20 +631,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
             const SizedBox(height: 16),
             _assetSearch(),
             const SizedBox(height: 16),
-            _sectionTitle('نمودار سریع دارایی', 'داده کندلی واقعی از صرافی انتخاب‌شده'),
+            _sectionTitle('نمودار سریع دارایی', 'با انتخاب نماد، نمودار در صفحه تمام‌صفحه باز می‌شود'),
             _homeChartSearch(),
-            if (_chartSelectedSymbol != null && _chartSelectedSource == 'OANDA')
-              OandaTradingViewChart(
-                key: ValueKey('OANDA|${_chartSelectedSymbol}'),
-                symbol: _chartSelectedSymbol!,
-              )
-            else if (_chartSelectedSymbol != null && _chartSelectedSource != null)
-              HomeAssetChart(
-                key: ValueKey('${_chartSelectedSource}|${_chartSelectedSymbol}'),
-                symbol: _chartSelectedSymbol!,
-                source: _chartSelectedSource!,
-                livePrice: chartLiveQuote?.price,
-              ),
             const SizedBox(height: 18),
             if (_selectedSymbol == null)
               const Padding(
@@ -761,11 +746,18 @@ class _MarketHomePageState extends State<MarketHomePage> {
 
   Future<void> _selectChartAsset(AssetSearchEntry entry) async {
     final symbol = entry.symbol.trim().toUpperCase();
+    final source = entry.source.trim();
     if (symbol.isEmpty) return;
+    if (!mounted) return;
     setState(() {
       _chartSelectedSymbol = symbol;
-      _chartSelectedSource = entry.source;
+      _chartSelectedSource = source;
     });
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => AssetChartPage(symbol: symbol, source: source),
+      ),
+    );
   }
 
   Widget _homeChartSearch() => Autocomplete<AssetSearchEntry>(
