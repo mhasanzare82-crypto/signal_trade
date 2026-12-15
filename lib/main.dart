@@ -14,6 +14,7 @@ import 'services/lbank_futures_service.dart';
 import 'services/xaus_price_service.dart';
 import 'settings/market_settings.dart';
 import 'widgets/home_asset_chart.dart';
+import 'widgets/oanda_tradingview_chart.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -102,6 +103,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
       }
     }
     for (final symbol in _lbankSymbols) { add(symbol, 'LBank'); }
+    // OANDA instruments are searchable even when no OANDA account/API key exists.
+    for (final symbol in const ['EURUSD', 'GBPUSD', 'USDJPY', 'AUDUSD', 'USDCAD', 'USDCHF', 'NZDUSD', 'EURGBP', 'EURJPY', 'GBPJPY', 'XAUUSD', 'XAGUSD']) { add(symbol, 'OANDA'); }
     for (final quote in _lbankQuotes) { add(quote.symbol, 'LBank'); }
     for (final symbol in _biquoteSymbols) { add(symbol, 'biquote'); }
     for (final quote in _binanceQuotes) { add(quote.symbol, 'Binance'); }
@@ -633,7 +636,12 @@ class _MarketHomePageState extends State<MarketHomePage> {
             const SizedBox(height: 16),
             _sectionTitle('نمودار سریع دارایی', 'داده کندلی واقعی از صرافی انتخاب‌شده'),
             _homeChartSearch(),
-            if (_chartSelectedSymbol != null && _chartSelectedSource != null)
+            if (_chartSelectedSymbol != null && _chartSelectedSource == 'OANDA')
+              OandaTradingViewChart(
+                key: ValueKey('OANDA|${_chartSelectedSymbol}'),
+                symbol: _chartSelectedSymbol!,
+              )
+            else if (_chartSelectedSymbol != null && _chartSelectedSource != null)
               HomeAssetChart(
                 key: ValueKey('${_chartSelectedSource}|${_chartSelectedSymbol}'),
                 symbol: _chartSelectedSymbol!,
