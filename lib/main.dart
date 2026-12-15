@@ -541,13 +541,6 @@ class _MarketHomePageState extends State<MarketHomePage> {
       'biquote' => _biquoteQuote,
       _ => null,
     };
-    final chartLiveQuote = switch (_chartSelectedSource) {
-      'Binance' => _quoteFor(_binanceQuotes, _chartSelectedSymbol),
-      'LBank' => _quoteFor(_lbankQuotes, _chartSelectedSymbol),
-      'Deriv' => _chartSelectedSymbol == _selectedSymbol ? _derivQuote : null,
-      'biquote' => _chartSelectedSymbol == _selectedSymbol ? _biquoteQuote : null,
-      _ => null,
-    };
 
     return Scaffold(
       appBar: AppBar(
