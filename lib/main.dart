@@ -80,7 +80,6 @@ class _MarketHomePageState extends State<MarketHomePage> {
   String? _selectedSymbol;
   String? _selectedSource;
   String? _chartSelectedSymbol;
-  String? _chartSelectedSource;
 
   String _goldStatus = 'در حال اتصال به XAUS…';
   String _binanceStatus = 'در انتظار دریافت';
@@ -744,7 +743,6 @@ class _MarketHomePageState extends State<MarketHomePage> {
     if (!mounted) return;
     setState(() {
       _chartSelectedSymbol = symbol;
-      _chartSelectedSource = source;
     });
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
@@ -815,7 +813,6 @@ class _MarketHomePageState extends State<MarketHomePage> {
                       focusNode.requestFocus();
                       setState(() {
                         _chartSelectedSymbol = null;
-                        _chartSelectedSource = null;
                       });
                     },
                   ),
