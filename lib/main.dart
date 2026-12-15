@@ -11,6 +11,7 @@ import 'services/binance_futures_service.dart';
 import 'services/crypto_market_cache.dart';
 import 'services/external_market_services.dart';
 import 'services/lbank_futures_service.dart';
+import 'widgets/home_asset_chart.dart';
 import 'services/xaus_price_service.dart';
 import 'settings/market_settings.dart';
 
@@ -78,6 +79,8 @@ class _MarketHomePageState extends State<MarketHomePage> {
   CryptoQuote? _biquoteQuote;
   String? _selectedSymbol;
   String? _selectedSource;
+  String? _chartSelectedSymbol;
+  String? _chartSelectedSource;
 
   String _goldStatus = 'در حال اتصال به XAUS…';
   String _binanceStatus = 'در انتظار دریافت';
@@ -621,6 +624,15 @@ class _MarketHomePageState extends State<MarketHomePage> {
             const SizedBox(height: 16),
             _assetSearch(),
             const SizedBox(height: 16),
+            _sectionTitle('نمودار سریع دارایی', 'داده کندلی واقعی از صرافی انتخاب‌شده'),
+            _homeChartSearch(),
+            if (_chartSelectedSymbol != null && _chartSelectedSource != null)
+              HomeAssetChart(
+                key: ValueKey('${_chartSelectedSource}|${_chartSelectedSymbol}'),
+                symbol: _chartSelectedSymbol!,
+                source: _chartSelectedSource!,
+              ),
+            const SizedBox(height: 18),
             if (_selectedSymbol == null)
               const Padding(
                 padding: EdgeInsets.symmetric(vertical: 28),
@@ -723,6 +735,87 @@ class _MarketHomePageState extends State<MarketHomePage> {
                       controller.clear();
                       focusNode.requestFocus();
                       _clearAssetSelection();
+                    },
+                  ),
+          ),
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => onFieldSubmitted(),
+        ),
+      );
+
+  Future<void> _selectChartAsset(AssetSearchEntry entry) async {
+    final symbol = entry.symbol.trim().toUpperCase();
+    if (symbol.isEmpty) return;
+    setState(() {
+      _chartSelectedSymbol = symbol;
+      _chartSelectedSource = entry.source;
+    });
+  }
+
+  Widget _homeChartSearch() => Autocomplete<AssetSearchEntry>(
+        key: ValueKey('home-chart-${_chartSelectedSymbol ?? 'empty'}'),
+        initialValue: TextEditingValue(text: _chartSelectedSymbol ?? ''),
+        displayStringForOption: (entry) => entry.symbol,
+        optionsBuilder: (textEditingValue) {
+          final query = textEditingValue.text.trim().toUpperCase();
+          if (query.isEmpty) return const Iterable<AssetSearchEntry>.empty();
+          return _assetEntries.where((entry) => entry.symbol.contains(query));
+        },
+        onSelected: _selectChartAsset,
+        optionsViewBuilder: (context, onSelected, options) => Align(
+          alignment: Alignment.topLeft,
+          child: Material(
+            elevation: 8,
+            color: const Color(0xFF202B39),
+            borderRadius: BorderRadius.circular(12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 280),
+              child: ListView.builder(
+                padding: EdgeInsets.zero,
+                shrinkWrap: true,
+                itemCount: options.length,
+                itemBuilder: (context, index) {
+                  final entry = options.elementAt(index);
+                  return ListTile(
+                    dense: true,
+                    title: Text(entry.symbol,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('منبع: ${entry.source}',
+                      style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                    trailing: const Icon(Icons.north_west, size: 16),
+                    onTap: () => onSelected(entry),
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+        fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) =>
+            TextField(
+          controller: controller,
+          focusNode: focusNode,
+          textCapitalization: TextCapitalization.characters,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: InputDecoration(
+            prefixIcon: const Icon(Icons.search),
+            hintText: 'برای نمایش نمودار، دارایی و صرافی را انتخاب کنید',
+            helperText: _assetEntries.isEmpty
+                ? 'پس از دریافت فهرست منابع، جست‌وجو فعال می‌شود.'
+                : '${_assetEntries.length} نماد/منبع قابل جست‌وجو',
+            border: const OutlineInputBorder(),
+            suffixIcon: controller.text.isEmpty
+                ? null
+                : IconButton(
+                    tooltip: 'پاک کردن انتخاب نمودار',
+                    icon: const Icon(Icons.close),
+                    onPressed: () {
+                      controller.clear();
+                      focusNode.requestFocus();
+                      setState(() {
+                        _chartSelectedSymbol = null;
+                        _chartSelectedSource = null;
+                      });
                     },
                   ),
           ),
