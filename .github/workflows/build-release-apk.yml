@@ -1,0 +1,47 @@
+name: Build Android Release APKs
+
+on:
+  push:
+    branches:
+      - feature/oanda-tradingview-chart
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build split release APKs
+        run: flutter build apk --release --split-per-abi
+
+      - name: Upload ARM64 APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-trade-release-arm64-v8a
+          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload all ABI APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: signal-trade-release-all-abis
+          path: build/app/outputs/flutter-apk/*-release.apk
+          if-no-files-found: error

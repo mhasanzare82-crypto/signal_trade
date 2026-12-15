@@ -10,11 +10,13 @@ class HomeAssetChart extends StatefulWidget {
     required this.symbol,
     required this.source,
     this.livePrice,
+    this.fullScreen = false,
   });
 
   final String symbol;
   final String source;
   final double? livePrice;
+  final bool fullScreen;
 
   @override
   State<HomeAssetChart> createState() => _HomeAssetChartState();
@@ -115,6 +117,54 @@ class _HomeAssetChartState extends State<HomeAssetChart> {
 
   @override
   Widget build(BuildContext context) {
+    final chartContent = _loading
+        ? const Center(child: CircularProgressIndicator(strokeWidth: 2))
+        : _error != null
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Text(_error!, textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                ),
+              )
+            : CustomPaint(
+                painter: _CandlePainter(_candles),
+                child: const SizedBox.expand(),
+              );
+
+    if (widget.fullScreen) {
+      return ColoredBox(
+        color: const Color(0xFF10151D),
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _loading ? 'در حال دریافت کندل‌ها…'
+                          : _error ?? '${_candles.length} کندل واقعی · 1m',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'بارگذاری مجدد',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: _loading ? null : _load,
+                    icon: const Icon(Icons.refresh_rounded, size: 19),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: chartContent),
+          ],
+        ),
+      );
+    }
+
     return Container(
       margin: const EdgeInsets.only(top: 12),
       padding: const EdgeInsets.all(14),
